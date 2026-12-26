@@ -20,16 +20,21 @@ public:
 
     void pointerMoved(QPointF global);      // logical pixels across all screens, y down
     void frameShown();                      // the screen took the last frame: ready for the next
+    void pressed(int button);               // 0 left, 1 right, 2 middle
+    void held(bool left, bool right, bool middle);
+    void scrolled(double notches);          // up and right are positive
 
 Q_SIGNALS:
     void changed(const cat::RigFrame &frame, const QRectF &canvas);
 
 private:
     void tick();
+    void hurry();
     qreal secondsSinceTick() const { return m_clock.nsecsElapsed() / 1e9; }
 
     cat::Follower m_follower;
     cat::Style m_style;
+    cat::MouseSample m_input;       // buttons and wheel since the last frame
     QPointF m_pointer;
     QElapsedTimer m_clock;
     QTimer m_timer;

@@ -24,6 +24,32 @@ void Cat::pointerMoved(QPointF global)
     }
 }
 
+void Cat::pressed(int button)
+{
+    ++(button == 0 ? m_input.leftClicks : button == 1 ? m_input.rightClicks : m_input.otherClicks);
+    hurry();
+}
+
+void Cat::held(bool left, bool right, bool middle)
+{
+    m_input.left = left;
+    m_input.right = right;
+    m_input.other = middle;
+}
+
+void Cat::scrolled(double notches)
+{
+    m_input.scroll += notches * 6;      // as in windows/Overlay.cs
+    hurry();
+}
+
+// Something happened while frames were few: do not wait for the next one.
+void Cat::hurry()
+{
+    if (m_known && m_quiet && secondsSinceTick() > 0.004)
+        tick();
+}
+
 void Cat::frameShown()
 {
     if (!m_known || m_quiet)
@@ -42,8 +68,10 @@ void Cat::tick()
     const double dt = std::clamp(secondsSinceTick(), 0.001, 0.05);
     m_clock.restart();
 
-    cat::MouseSample sample;
+    cat::MouseSample sample = m_input;
     sample.p = {m_pointer.x(), -m_pointer.y()};     // the cat counts upwards
+    m_input.leftClicks = m_input.rightClicks = m_input.otherClicks = 0;
+    m_input.scroll = 0;
     const cat::P2 was = m_follower.pos;
     m_follower.step(dt, sample);
 

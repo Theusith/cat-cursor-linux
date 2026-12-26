@@ -23,6 +23,7 @@ qt_add_executable(catcursor
     src/Cat.cpp src/Cat.h
     src/CatRenderer.cpp src/CatRenderer.h
     src/CursorFeed.cpp src/CursorFeed.h
+    src/MouseEars.cpp src/MouseEars.h
     src/Overlay.cpp src/Overlay.h
     src/Sheet.cpp src/Sheet.h
 )
@@ -32,3 +33,8 @@ target_link_libraries(catcursor PRIVATE catcore Qt6::Gui Qt6::DBus Qt6::OpenGL L
 # For tests/run.sh: prints what the cat does for a scripted mouse.
 add_executable(trace tests/trace.cpp)
 target_link_libraries(trace PRIVATE catcore)
+
+# For tests/run.sh too: clicks and scrolling, from made-up mouse events.
+add_executable(ears_test tests/ears.cpp src/MouseEars.cpp src/MouseEars.h)
+target_include_directories(ears_test PRIVATE src)
+target_link_libraries(ears_test PRIVATE Qt6::DBus)

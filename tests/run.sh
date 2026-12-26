@@ -1,6 +1,6 @@
 #!/bin/bash
-# Checks the port of the cat's behaviour against the original C#: both get the same scripted mouse
-# and must produce the same bones, frame by frame. Runs in the catcursor-dev container (see
+# Checks how mouse buttons and the wheel are read, then the port of the cat's behaviour against the
+# original C#: both get the same scripted mouse and must produce the same bones, frame by frame. Runs in the catcursor-dev container (see
 # ../build.sh), which also needs dotnet-sdk-10.0 for this.
 set -euo pipefail
 tests="$(cd "$(dirname "$0")" && pwd)"
@@ -10,6 +10,7 @@ fi
 linux="$(dirname "$tests")"
 original="$(dirname "$linux")/windows"
 "$linux/build.sh" >/dev/null
+"$linux/build/ears_test"
 
 work="$linux/build/reference"
 mkdir -p "$work"

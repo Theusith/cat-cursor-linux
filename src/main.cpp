@@ -1,7 +1,9 @@
-// Cat Cursor for Linux (KDE Plasma, Wayland). So far: the cat moves and follows the pointer.
+// Cat Cursor for Linux (KDE Plasma, Wayland). So far: the cat follows the pointer and answers
+// clicks and scrolling.
 
 #include "Cat.h"
 #include "CursorFeed.h"
+#include "MouseEars.h"
 #include "Overlay.h"
 #include "Sheet.h"
 
@@ -14,6 +16,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <cmath>
 #include <csignal>
 #include <cstdio>
 #include <sys/signalfd.h>
@@ -82,6 +85,8 @@ int main(int argc, char **argv)
 
     int status = 0;
     int frames = 0;
+    int clicks = 0;
+    double notches = 0;
     QHash<QScreen *, Overlay *> overlays;
     {
         Cat pet(cat::builtinStyles()[styleIndex], size);
@@ -100,11 +105,21 @@ int main(int argc, char **argv)
         CursorFeed feed;
         QObject::connect(&feed, &CursorFeed::moved, &pet, [&](QPointF at) { pet.pointerMoved(at); });
 
+        MouseEars ears;
+        QObject::connect(&ears, &MouseEars::pressed, &pet, [&](MouseEars::Button button) { ++clicks; pet.pressed(button); });
+        QObject::connect(&ears, &MouseEars::held, &pet, &Cat::held);
+        QObject::connect(&ears, &MouseEars::scrolled, &pet, [&](double by) { notches += std::abs(by); pet.scrolled(by); });
+
         QString error;
         if (!feed.start(&error)) {
             std::fprintf(stderr, "%s\n", qPrintable(error));
             status = 1;
         } else {
+            ears.start();
+            if (ears.names().isEmpty())
+                std::printf("Sem acesso ao mouse: o gato não vai reagir a cliques nem à rolagem.\n");
+            else
+                std::printf("Ouvindo cliques de: %s\n", qPrintable(ears.names().join(QStringLiteral(", "))));
             if (seconds > 0) {
                 QTimer::singleShot(seconds * 1000, &app, &QGuiApplication::quit);
                 std::printf("Ligado. Fecha sozinho em %d s (Ctrl+C antes).\n", seconds);
@@ -118,6 +133,6 @@ int main(int argc, char **argv)
 
     qDeleteAll(overlays);
     close(stopFd);
-    std::printf("Quadros desenhados: %d\n", frames);
+    std::printf("Quadros desenhados: %d. Cliques ouvidos: %d. Rolagem: %.0f passos.\n", frames, clicks, notches);
     return status;
 }
