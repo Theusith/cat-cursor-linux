@@ -1,18 +1,26 @@
 #!/bin/bash
-# Checks how mouse buttons and the wheel are read, then the port of the cat's behaviour against the
-# original C#: both get the same scripted mouse and must produce the same bones, frame by frame. Runs in the catcursor-dev container (see
-# ../build.sh), which also needs dotnet-sdk-10.0 for this.
+# Checks how mouse buttons and the wheel are read. Given a copy of the original project, it also
+# checks the port of the cat's behaviour against the original C#: both get the same scripted mouse
+# and must produce the same bones, frame by frame. That part needs dotnet-sdk-10.0:
+#
+#   git clone https://github.com/brocketdesign/cat-cursor ../cat-cursor-original
+#   UPSTREAM=../cat-cursor-original tests/run.sh
 set -euo pipefail
 tests="$(cd "$(dirname "$0")" && pwd)"
-if [[ ! -f /run/.containerenv ]]; then
-    exec distrobox enter --no-tty catcursor-dev -- "$tests/run.sh"
+upstream="${UPSTREAM:+$(cd "$UPSTREAM" && pwd)}"
+if [[ ! -f /run/.containerenv ]] && command -v distrobox >/dev/null && distrobox list | grep -w catcursor-dev >/dev/null; then
+    exec distrobox enter --no-tty catcursor-dev -- env UPSTREAM="$upstream" "$tests/run.sh"
 fi
-linux="$(dirname "$tests")"
-original="$(dirname "$linux")/windows"
-"$linux/build.sh" >/dev/null
-"$linux/build/ears_test"
+root="$(dirname "$tests")"
+"$root/build.sh" >/dev/null
+"$root/build/ears_test"
+if [[ -z $upstream ]]; then
+    echo "Sem UPSTREAM: o comportamento não foi comparado com o original (veja o começo de tests/run.sh)."
+    exit 0
+fi
+original="$upstream/windows"
 
-work="$linux/build/reference"
+work="$root/build/reference"
 mkdir -p "$work"
 cp "$tests"/reference/{Program.cs,Stubs.cs,Reference.csproj} "$work"
 # The only change to the original: random numbers become the middle of their range.
@@ -29,6 +37,6 @@ dotnet build "$work" -c Release -v quiet >/dev/null || dotnet build "$work" -c R
 for toy in none yarn mouse feather fish any; do
     echo "Brinquedo: $toy"
     dotnet run --project "$work" -c Release --no-build -- "$work/mouse.txt" "$work/original.bin" "$toy"
-    "$linux/build/trace" "$work/mouse.txt" "$work/port.bin" "$toy"
+    "$root/build/trace" "$work/mouse.txt" "$work/port.bin" "$toy"
     python3 -I "$tests/compare.py" check "$work/original.bin" "$work/port.bin"
 done

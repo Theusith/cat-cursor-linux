@@ -39,7 +39,7 @@ qt_add_executable(catcursor
     src/CursorFeed.cpp src/CursorFeed.h
     src/Effects.cpp src/Effects.h src/Scene.h
     src/ToyArt.cpp src/ToyArt.h
-    src/KWinScript.cpp src/KWinScript.h
+    src/KWinScript.cpp src/KWinScript.h src/LayerScreen.h
     src/Model.cpp src/Model.h
     src/MouseEars.cpp src/MouseEars.h
     src/Overlay.cpp src/Overlay.h
@@ -58,8 +58,8 @@ qt_add_executable(catcursor
 target_include_directories(catcursor PRIVATE ${CMAKE_CURRENT_BINARY_DIR})     # the generated protocol
 qt_add_resources(catcursor assets PREFIX "/" BASE src FILES src/cursor.js src/keys.js src/cat.vert src/cat.frag)
 # The sounds are the original app's own files.
-file(GLOB sounds "${CMAKE_CURRENT_SOURCE_DIR}/../Sounds/*.wav")
-qt_add_resources(catcursor sounds PREFIX "/sounds" BASE "${CMAKE_CURRENT_SOURCE_DIR}/../Sounds" FILES ${sounds})
+file(GLOB sounds "${CMAKE_CURRENT_SOURCE_DIR}/Sounds/*.wav")
+qt_add_resources(catcursor sounds PREFIX "/sounds" BASE "${CMAKE_CURRENT_SOURCE_DIR}/Sounds" FILES ${sounds})
 target_link_libraries(catcursor PRIVATE catcore Qt6::Gui Qt6::DBus Qt6::OpenGL Qt6::Widgets Qt6::Multimedia LayerShellQt::Interface PkgConfig::WaylandClient)
 
 # For tests/run.sh: prints what the cat does for a scripted mouse.
@@ -71,7 +71,7 @@ add_executable(ears_test tests/ears.cpp src/MouseEars.cpp src/MouseEars.h)
 target_include_directories(ears_test PRIVATE src)
 target_link_libraries(ears_test PRIVATE Qt6::DBus)
 
-# linux/install.sh: the program and its entry in the application menu. The icon is drawn by the
+# install.sh: the program and its entry in the application menu. The icon is drawn by the
 # installed program itself.
 include(GNUInstallDirs)
 configure_file(catcursor.desktop.in catcursor.desktop @ONLY)

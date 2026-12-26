@@ -1,4 +1,5 @@
 #include "Overlay.h"
+#include "LayerScreen.h"
 
 #include <LayerShellQt/Window>
 
@@ -26,7 +27,7 @@ Overlay::Overlay(QScreen *screen)
     layer->setAnchors(Layer::Anchors(Layer::AnchorTop | Layer::AnchorBottom | Layer::AnchorLeft | Layer::AnchorRight));
     layer->setExclusiveZone(-1);        // cover the panels too
     layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
-    layer->setScreen(screen);
+    putOnScreen(layer, screen);
 
     resize(screen->size());
     show();

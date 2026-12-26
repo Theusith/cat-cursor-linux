@@ -1,4 +1,5 @@
 #include "Yarn.h"
+#include "LayerScreen.h"
 
 #include "core/Maths.h"
 
@@ -44,7 +45,7 @@ Yarn::Yarn(const QPointF &pointer, const QList<QRect> &areas)
     layer->setAnchors(Layer::Anchors(Layer::AnchorTop | Layer::AnchorLeft));     // placed by its margins
     layer->setExclusiveZone(-1);        // margins count from the edge of the screen, panels or not
     layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
-    layer->setScreen(screen);
+    putOnScreen(layer, screen);
 
     resize(kSide, kSide);
     setMask(QRegion(kSide / 2 - 18, kSide / 2 - 18, 36, 36, QRegion::Ellipse));     // where the mouse counts

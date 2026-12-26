@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds linux/build/catcursor, and with a folder as argument installs into it (see install.sh).
+# Builds build/catcursor, and with a folder as argument installs into it (see install.sh).
 # The compiler lives in a distrobox, for systems that can't be changed
 # (Bazzite, Silverblue). Make it once, with the same Fedora version as the computer:
 #
