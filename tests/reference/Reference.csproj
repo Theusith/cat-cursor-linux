@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- tests/run.sh copies this next to Program.cs in build/, and sets OriginalDir to windows/. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;Stubs.cs;Maths.cs" />
+    <Compile Include="$(OriginalDir)/Pose.cs;$(OriginalDir)/Rig.cs;$(OriginalDir)/Style.cs;$(OriginalDir)/Follower.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,81 @@
+#include "Overlay.h"
+
+#include <LayerShellQt/Window>
+
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
+#include <QOpenGLFunctions_3_3_Core>
+#include <QOpenGLVersionFunctionsFactory>
+#include <QScreen>
+
+#include <cstdio>
+#include <cstdlib>
+
+Overlay::Overlay(QScreen *screen)
+{
+    setScreen(screen);
+    // TransparentForInput gives the surface an empty input region: clicks reach what is underneath.
+    setFlags(Qt::FramelessWindowHint | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus);
+
+    // Must be set up before the window is shown.
+    using Layer = LayerShellQt::Window;
+    Layer *layer = Layer::get(this);
+    layer->setScope(QStringLiteral("catcursor"));
+    layer->setLayer(Layer::LayerOverlay);
+    layer->setAnchors(Layer::Anchors(Layer::AnchorTop | Layer::AnchorBottom | Layer::AnchorLeft | Layer::AnchorRight));
+    layer->setExclusiveZone(-1);        // cover the panels too
+    layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
+    layer->setScreen(screen);
+
+    resize(screen->size());
+    show();
+}
+
+Overlay::~Overlay()
+{
+    makeCurrent();
+    m_renderer.reset();
+    doneCurrent();
+}
+
+void Overlay::initializeGL()
+{
+    m_renderer = std::make_unique<CatRenderer>();
+    QString error;
+    if (!m_renderer->init(&error)) {
+        std::fprintf(stderr, "A placa de vídeo recusou o desenho do gato:\n%s\n", qPrintable(error));
+        std::exit(1);
+    }
+}
+
+void Overlay::showCat(const cat::RigFrame &frame, const QRectF &canvas)
+{
+    const QRectF here = screen()->geometry();
+    const bool was = here.intersects(m_canvas), is = here.intersects(canvas);
+    m_frame = frame;
+    m_canvas = canvas;
+    if (was || is)
+        update();       // at most once per screen refresh, with the newest frame
+}
+
+void Overlay::paintGL()
+{
+    // With desktop OpenGL, NVIDIA on Wayland leaves the window's draw buffer at GL_NONE, and then
+    // everything is thrown away without any error. So it has to be asked for.
+    if (auto *desktop = QOpenGLVersionFunctionsFactory::get<QOpenGLFunctions_3_3_Core>(context()))
+        desktop->glDrawBuffer(GL_BACK);
+
+    QOpenGLFunctions *gl = context()->functions();
+    gl->glClearColor(0, 0, 0, 0);
+    gl->glClear(GL_COLOR_BUFFER_BIT);
+    const QRectF here = screen()->geometry();
+    if (!here.intersects(m_canvas))
+        return;
+
+    const qreal dpr = devicePixelRatio();
+    const QSize target = size() * dpr;
+    const QRectF local = m_canvas.translated(-here.topLeft());
+    // OpenGL counts from the bottom.
+    const QPointF origin(local.left() * dpr, target.height() - local.bottom() * dpr);
+    m_renderer->draw(m_frame, target, origin, float(local.width() * dpr / cat::kCanvasW));
+}
