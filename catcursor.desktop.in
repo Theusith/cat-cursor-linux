@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Cat Cursor
+GenericName=Bichinho do ponteiro
+Comment=Um gato que segue o ponteiro
+Keywords=gato;cursor;ponteiro;pet;
+Exec="@CMAKE_INSTALL_FULL_BINDIR@/catcursor"
+Icon=catcursor
+Categories=Utility;
+StartupNotify=false
+Actions=settings;
+
+[Desktop Action settings]
+Name=Personalizar…
+Exec="@CMAKE_INSTALL_FULL_BINDIR@/catcursor" --settings

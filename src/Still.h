@@ -41,6 +41,8 @@ public:
     QImage head(const cat::Style &style, int px);
     // The head in a round badge, for the settings.
     QImage badge(const cat::Style &style, int px);
+    // The program's own icon: the character on a rounded square.
+    QImage appIcon(const cat::Style &style, int px);
 
 private:
     QImage draw(const cat::RigFrame &frame, QSize size, QPointF origin, float scale);

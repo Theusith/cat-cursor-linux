@@ -128,3 +128,30 @@ QImage Still::badge(const cat::Style &style, int px)
     painter.drawEllipse(QRectF(0, 0, px, px));
     return round;
 }
+
+QImage Still::appIcon(const cat::Style &style, int px)
+{
+    const float side = style.animal == cat::Animal::bunny ? 132 : 95;
+    Shot shot;
+    shot.act = cat::Act::sit;
+    shot.heading = -1.85f;
+    shot.crop = QRectF(120 - side / 2, 80, side, side);
+    shot.shadow = 0;
+    shot.tweak = [](cat::Pose &p) { p.headRoll = 0.1f; p.headPitch = 0.3f; p.tailSide = 0; p.tailUp = 0; p.eyeOpen = 1; p.earBack = 0; };
+    const QImage face = image(style, shot, px / side + 0.0001f);
+
+    QImage icon(px, px, QImage::Format_ARGB32_Premultiplied);
+    icon.fill(Qt::transparent);
+    QPainter painter(&icon);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    const qreal margin = px * 0.02, width = px - 2 * margin, corner = width * 0.45 / 2;
+    QLinearGradient ground(0, 0, 0, px);
+    ground.setColorAt(0, QColor(0xDE, 0x5F, 0x76));
+    ground.setColorAt(1, QColor(0xA9, 0x2C, 0x46));
+    painter.setBrush(ground);
+    painter.drawRoundedRect(QRectF(margin, margin, width, width), corner, corner);
+    painter.setBrush(QBrush(face));
+    painter.drawRoundedRect(QRectF(margin, margin, width, width), corner, corner);
+    return icon;
+}

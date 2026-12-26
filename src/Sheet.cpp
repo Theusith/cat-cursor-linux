@@ -2,9 +2,11 @@
 
 #include "Still.h"
 
+#include <QDir>
 #include <QImage>
 #include <QPainter>
 
+#include <algorithm>
 #include <iterator>
 #include <utility>
 
@@ -71,3 +73,22 @@ bool writeSheet(const QString &file, QString *error)
     }
     return true;
 }
+
+bool writeIcons(const QString &theme, QString *error)
+{
+    Still drawing;
+    if (!drawing.init(error))
+        return false;
+    for (const int px : {16, 22, 24, 32, 48, 64, 128, 256}) {
+        // Small ones are drawn large and shrunk, which keeps the edges smooth.
+        const QImage icon = drawing.appIcon(cat::builtinStyles().front(), std::max(px * 4, 256))
+                                .scaled(px, px, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        const QString folder = theme + QStringLiteral("/%1x%1/apps").arg(px);
+        if (!QDir().mkpath(folder) || !icon.save(folder + QStringLiteral("/catcursor.png"))) {
+            *error = QStringLiteral("Não foi possível gravar o ícone em ") + folder;
+            return false;
+        }
+    }
+    return true;
+}
+

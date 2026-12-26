@@ -70,3 +70,11 @@ target_link_libraries(trace PRIVATE catcore)
 add_executable(ears_test tests/ears.cpp src/MouseEars.cpp src/MouseEars.h)
 target_include_directories(ears_test PRIVATE src)
 target_link_libraries(ears_test PRIVATE Qt6::DBus)
+
+# linux/install.sh: the program and its entry in the application menu. The icon is drawn by the
+# installed program itself.
+include(GNUInstallDirs)
+configure_file(catcursor.desktop.in catcursor.desktop @ONLY)
+install(TARGETS catcursor DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/catcursor.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+

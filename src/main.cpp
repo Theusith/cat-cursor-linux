@@ -2,8 +2,8 @@
 // scrolling, and gets out of the way of full-screen programs.
 
 #include "App.h"
-#include "Pointer.h"
 #include "Model.h"
+#include "Pointer.h"
 #include "Sheet.h"
 
 #include <QApplication>
@@ -50,6 +50,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);       // widgets for the menu of the icon by the clock
     app.setApplicationName(QStringLiteral("catcursor"));
     app.setApplicationDisplayName(QStringLiteral("Cat Cursor"));
+    app.setDesktopFileName(QStringLiteral("catcursor"));       // the windows belong to the menu entry
     app.setQuitOnLastWindowClosed(false);
     QLoggingCategory::setFilterRules(QStringLiteral("qt.multimedia.ffmpeg.info=false"));      // a greeting in the terminal
 
@@ -69,8 +70,18 @@ int main(int argc, char **argv)
     parser.addOption({QStringLiteral("settings"), QStringLiteral("Abre a janela de configurações.")});
     parser.addOption({QStringLiteral("sheet"), QStringLiteral("Só grava uma imagem com os personagens e movimentos."),
                       QStringLiteral("arquivo.png")});
+    parser.addOption({QStringLiteral("icons"), QStringLiteral("Só grava o ícone do programa nesta pasta de ícones (para instalar)."),
+                      QStringLiteral("pasta")});
     parser.process(app);
 
+    if (parser.isSet(QStringLiteral("icons"))) {
+        QString error;
+        if (!writeIcons(parser.value(QStringLiteral("icons")), &error)) {
+            std::fprintf(stderr, "%s\n", qPrintable(error));
+            return 1;
+        }
+        return 0;
+    }
     if (parser.isSet(QStringLiteral("sheet"))) {
         QString error;
         if (writeSheet(parser.value(QStringLiteral("sheet")), &error))

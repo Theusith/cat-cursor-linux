@@ -78,6 +78,6 @@ bool setStartsAtLogin(bool on)
     QDir().mkpath(QFileInfo(autostartFile()).path());
     QFile file(autostartFile());
     const QByteArray text = "[Desktop Entry]\nType=Application\nName=Cat Cursor\n"
-                            "Comment=Um gato que segue o ponteiro\n" + execLine().toUtf8() + "\n";
+                            "Comment=Um gato que segue o ponteiro\nIcon=catcursor\n" + execLine().toUtf8() + "\n";
     return file.open(QIODevice::WriteOnly) && file.write(text) == text.size();
 }
