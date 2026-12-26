@@ -25,6 +25,7 @@ qt_add_executable(catcursor
     src/CursorFeed.cpp src/CursorFeed.h
     src/MouseEars.cpp src/MouseEars.h
     src/Overlay.cpp src/Overlay.h
+    src/Pointer.cpp src/Pointer.h
     src/Sheet.cpp src/Sheet.h
 )
 qt_add_resources(catcursor assets PREFIX "/" BASE src FILES src/cursor.js src/cat.vert src/cat.frag)
