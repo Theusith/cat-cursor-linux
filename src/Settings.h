@@ -8,7 +8,9 @@ struct Settings {
     QString pointer = QStringLiteral("dot");        // dot, none or arrow
     QString toy = QStringLiteral("yarn");           // none, any, yarn, mouse, feather or fish
     double size = 72, opacity = 1, soundVolume = 0.5;
-    bool enabled = true, sounds = true, hideTyping = true, naps = true;
+    bool enabled = true, sounds = true, naps = true;
+    // Off unless asked for, unlike the original: after one key the cat stays away until the mouse moves.
+    bool hideTyping = false;
 
     static Settings load();
     void save() const;

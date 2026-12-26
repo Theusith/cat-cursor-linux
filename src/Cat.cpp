@@ -128,6 +128,8 @@ void Cat::pressed(int button)
 
 void Cat::held(bool left, bool right, bool middle)
 {
+    m_moved.restart();      // letting go of a button is not typing
+    m_typing = false;
     m_input.left = left;
     m_input.right = right;
     m_input.other = middle;
