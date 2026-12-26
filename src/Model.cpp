@@ -166,6 +166,11 @@ void Model::change(const std::function<void(Settings &)> &edit)
     m_settings.soundVolume = after.soundVolume;
     m_settings.enabled = after.enabled;
     m_settings.sounds = after.sounds;
+    m_settings.soundTap = after.soundTap;
+    m_settings.soundMeow = after.soundMeow;
+    m_settings.soundPurr = after.soundPurr;
+    m_settings.soundRoll = after.soundRoll;
+    m_settings.soundFall = after.soundFall;
     m_settings.hideTyping = after.hideTyping;
     m_settings.naps = after.naps;
     saveSoon();

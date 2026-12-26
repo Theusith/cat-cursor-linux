@@ -9,6 +9,8 @@ struct Settings {
     QString toy = QStringLiteral("yarn");           // none, any, yarn, mouse, feather or fish
     double size = 72, opacity = 1, soundVolume = 0.5;
     bool enabled = true, sounds = true, naps = true;
+    // One for each sound, under the general `sounds`.
+    bool soundTap = true, soundMeow = true, soundPurr = true, soundRoll = true, soundFall = true;
     // Off unless asked for, unlike the original: after one key the cat stays away until the mouse moves.
     bool hideTyping = false;
 

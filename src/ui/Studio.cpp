@@ -22,6 +22,7 @@
 #include <QWheelEvent>
 
 #include <algorithm>
+#include <tuple>
 
 namespace {
 
@@ -64,6 +65,13 @@ QPushButton *pill(const QString &label)
 QColor rgb(const std::string &hex)
 {
     return QColor(QLatin1Char('#') + QString::fromStdString(hex));
+}
+
+// What to play to show the volume: the meow, or else one of the sounds left on.
+cat::Act sample(const Settings &s)
+{
+    return s.soundMeow ? cat::Act::meow : s.soundTap ? cat::Act::leftPaw : s.soundPurr ? cat::Act::purr
+         : s.soundRoll ? cat::Act::roll : cat::Act::fall;
 }
 
 // A toy for its tile, as Toys.Picture in windows/Toys.cs.
@@ -168,7 +176,7 @@ Studio::Studio(Model &model, Still &still) : m_model(model), m_still(still)
 
     m_sample.setSingleShot(true);
     m_sample.setInterval(200);      // once the slider rests
-    connect(&m_sample, &QTimer::timeout, this, [this] { Q_EMIT played(cat::Act::meow); });
+    connect(&m_sample, &QTimer::timeout, this, [this] { Q_EMIT played(sample(m_model.settings())); });
     m_timer.setTimerType(Qt::PreciseTimer);
     m_timer.setInterval(16);
     connect(&m_timer, &QTimer::timeout, this, &Studio::tick);
@@ -819,7 +827,7 @@ void Studio::cursorForm()
         [this](bool v) {
             m_model.change([v](Settings &s) { s.sounds = v; });
             if (v)
-                Q_EMIT played(cat::Act::meow);
+                Q_EMIT played(sample(m_model.settings()));
         });
     slide(
         QStringLiteral("Volume"), 0.05, 1, [this] { return m_model.settings().soundVolume; },
@@ -829,6 +837,23 @@ void Studio::cursorForm()
         });
     QWidget *volume = m_rows->itemAt(m_rows->count() - 1)->widget();
     m_updates.push_back([this, volume] { volume->setEnabled(m_model.settings().sounds); });
+    const std::tuple<const char *, bool Settings::*, cat::Act> each[] = {
+        {"Som dos cliques", &Settings::soundTap, cat::Act::leftPaw},
+        {"Miado ao mudar o volume", &Settings::soundMeow, cat::Act::meow},
+        {"Ronrom ao sacudir de leve", &Settings::soundPurr, cat::Act::purr},
+        {"Som da rolagem", &Settings::soundRoll, cat::Act::roll},
+        {"Som da queda ao sacudir forte", &Settings::soundFall, cat::Act::fall},
+    };
+    for (const auto &[label, field, act] : each) {
+        YarnSwitch *one = check(
+            text(label), [this, field] { return m_model.settings().*field; },
+            [this, field, act](bool v) {
+                m_model.change([&](Settings &s) { s.*field = v; });
+                if (v)
+                    Q_EMIT played(act);     // hear what was switched on
+            });
+        m_updates.push_back([this, one] { one->setEnabled(m_model.settings().sounds); });
+    }
     separator();
     check(
         text("Abrir quando você entrar no sistema"), [] { return startsAtLogin(); },

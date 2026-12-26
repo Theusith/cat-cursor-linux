@@ -95,7 +95,7 @@ Procure **Cat Cursor** no menu de aplicativos. O gato aparece junto ao ponteiro 
 
 ## Usar
 
-- **Configurar:** clique no ícone perto do relógio, ou abra o app de novo. Dá para escolher o personagem, criar o seu, mudar o tamanho, o brinquedo, os sons e o resto.
+- **Configurar:** clique no ícone perto do relógio, ou abra o app de novo. Dá para escolher o personagem, criar o seu, mudar o tamanho, o brinquedo e o resto. Os sons podem ser desligados todos de uma vez ou um por um (cliques, miado, ronrom, rolagem e queda).
 - **Ligar e desligar:** **Ctrl + Alt + Shift + C**, ou o menu do ícone.
 - **Abrir ao ligar o computador:** marque **Iniciar com o sistema** no menu do ícone.
 - **Sair:** **Sair do Cat Cursor** no menu do ícone. A sua seta volta.

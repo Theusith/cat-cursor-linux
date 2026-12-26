@@ -46,6 +46,11 @@ Settings Settings::load()
     s.naps = file.value(QStringLiteral("naps"), s.naps).toBool();
     s.enabled = file.value(QStringLiteral("enabled"), s.enabled).toBool();
     s.sounds = file.value(QStringLiteral("sounds"), s.sounds).toBool();
+    s.soundTap = file.value(QStringLiteral("soundTap"), s.soundTap).toBool();
+    s.soundMeow = file.value(QStringLiteral("soundMeow"), s.soundMeow).toBool();
+    s.soundPurr = file.value(QStringLiteral("soundPurr"), s.soundPurr).toBool();
+    s.soundRoll = file.value(QStringLiteral("soundRoll"), s.soundRoll).toBool();
+    s.soundFall = file.value(QStringLiteral("soundFall"), s.soundFall).toBool();
     s.hideTyping = file.value(QStringLiteral("hideTyping"), s.hideTyping).toBool();
     return s;
 }
@@ -61,6 +66,11 @@ void Settings::save() const
     file.setValue(QStringLiteral("naps"), naps);
     file.setValue(QStringLiteral("enabled"), enabled);
     file.setValue(QStringLiteral("sounds"), sounds);
+    file.setValue(QStringLiteral("soundTap"), soundTap);
+    file.setValue(QStringLiteral("soundMeow"), soundMeow);
+    file.setValue(QStringLiteral("soundPurr"), soundPurr);
+    file.setValue(QStringLiteral("soundRoll"), soundRoll);
+    file.setValue(QStringLiteral("soundFall"), soundFall);
     file.setValue(QStringLiteral("toy"), toy);
     file.setValue(QStringLiteral("hideTyping"), hideTyping);
 }

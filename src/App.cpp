@@ -128,6 +128,18 @@ void App::refresh()
 
 void App::play(cat::Act act)
 {
-    if (m_model.settings().sounds)
+    const Settings s = m_model.settings();
+    bool wanted = s.sounds;
+    switch (act) {
+    case cat::Act::leftPaw:
+    case cat::Act::rightPaw:
+    case cat::Act::bothPaws: wanted = wanted && s.soundTap; break;
+    case cat::Act::meow: wanted = wanted && s.soundMeow; break;
+    case cat::Act::purr: wanted = wanted && s.soundPurr; break;
+    case cat::Act::roll: wanted = wanted && s.soundRoll; break;
+    case cat::Act::fall: wanted = wanted && s.soundFall; break;
+    default: break;
+    }
+    if (wanted)
         m_sounds.play(act, m_model.style().animal);
 }
