@@ -48,8 +48,18 @@ void Overlay::initializeGL()
     }
 }
 
-void Overlay::showCat(const cat::RigFrame &frame, const QRectF &canvas)
+void Overlay::showCat(const cat::RigFrame &frame, const QRectF &canvas, float opacity)
 {
+    if (opacity <= 0) {
+        // Nothing then stands between a game and the screen.
+        if (isVisible())
+            hide();
+        m_canvas = {};
+        return;
+    }
+    if (!isVisible())
+        show();
+    m_opacity = opacity;
     const QRectF here = screen()->geometry();
     const bool was = here.intersects(m_canvas), is = here.intersects(canvas);
     m_frame = frame;
@@ -77,5 +87,5 @@ void Overlay::paintGL()
     const QRectF local = m_canvas.translated(-here.topLeft());
     // OpenGL counts from the bottom.
     const QPointF origin(local.left() * dpr, target.height() - local.bottom() * dpr);
-    m_renderer->draw(m_frame, target, origin, float(local.width() * dpr / cat::kCanvasW));
+    m_renderer->draw(m_frame, target, origin, float(local.width() * dpr / cat::kCanvasW), m_opacity);
 }

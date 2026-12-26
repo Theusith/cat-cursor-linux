@@ -26,3 +26,24 @@ workspace.cursorPosChanged.connect(() => {
 });
 
 send();
+
+// Whether the window in use fills the screen (a game, a video): the cat leaves then.
+let full = false;
+
+function report() {
+    const w = workspace.activeWindow;
+    const now = !!w && w.fullScreen && !w.desktopWindow;
+    if (now !== full) {
+        full = now;
+        callDBus(SERVICE, "/Cursor", SERVICE, "Fullscreen", full);
+    }
+}
+
+function watch(w) {
+    w.fullScreenChanged.connect(report);
+}
+
+workspace.windowList().forEach(watch);
+workspace.windowAdded.connect(watch);
+workspace.windowActivated.connect(report);
+report();

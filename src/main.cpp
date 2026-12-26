@@ -1,17 +1,14 @@
-// Cat Cursor for Linux (KDE Plasma, Wayland). So far: the cat follows the pointer, answers clicks
-// and scrolling, and a dot takes the place of the arrow.
+// Cat Cursor for Linux (KDE Plasma, Wayland). A cat that follows the pointer, answers clicks and
+// scrolling, and gets out of the way of full-screen programs.
 
-#include "Cat.h"
-#include "CursorFeed.h"
-#include "MouseEars.h"
-#include "Overlay.h"
+#include "App.h"
 #include "Pointer.h"
 #include "Sheet.h"
 
+#include <QApplication>
 #include <QCommandLineParser>
-#include <QGuiApplication>
-#include <QHash>
-#include <QScreen>
+#include <QDBusConnection>
+#include <QLoggingCategory>
 #include <QSocketNotifier>
 #include <QSurfaceFormat>
 #include <QTimer>
@@ -48,9 +45,11 @@ int main(int argc, char **argv)
     format.setAlphaBufferSize(8);       // see-through
     QSurfaceFormat::setDefaultFormat(format);
 
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);       // widgets for the menu of the icon by the clock
     app.setApplicationName(QStringLiteral("catcursor"));
+    app.setApplicationDisplayName(QStringLiteral("Cat Cursor"));
     app.setQuitOnLastWindowClosed(false);
+    QLoggingCategory::setFilterRules(QStringLiteral("qt.multimedia.ffmpeg.info=false"));      // a greeting in the terminal
 
     QStringList ids;
     for (const cat::Style &style : cat::builtinStyles())
@@ -58,11 +57,10 @@ int main(int argc, char **argv)
 
     QCommandLineParser parser;
     parser.addHelpOption();
-    parser.addOption({QStringLiteral("style"), QStringLiteral("Personagem: ") + ids.join(QStringLiteral(", ")),
-                      QStringLiteral("id"), ids.first()});
-    parser.addOption({QStringLiteral("size"), QStringLiteral("Tamanho, de 36 a 150."), QStringLiteral("n"), QStringLiteral("72")});
+    parser.addOption({QStringLiteral("style"), QStringLiteral("Personagem: ") + ids.join(QStringLiteral(", ")), QStringLiteral("id")});
+    parser.addOption({QStringLiteral("size"), QStringLiteral("Tamanho, de 36 a 150."), QStringLiteral("n")});
     parser.addOption({QStringLiteral("pointer"), QStringLiteral("No lugar da seta: dot (ponto), none (nada) ou arrow (não troca)."),
-                      QStringLiteral("tipo"), QStringLiteral("dot")});
+                      QStringLiteral("tipo")});
     parser.addOption({QStringLiteral("restore-pointer"), QStringLiteral("Só devolve a seta, se ela ficou trocada.")});
     parser.addOption({QStringLiteral("seconds"), QStringLiteral("Fecha sozinho depois deste tempo (0: nunca)."),
                       QStringLiteral("n"), QStringLiteral("0")});
@@ -87,78 +85,52 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "Precisa de uma sessão Wayland.\n");
         return 1;
     }
-    const int styleIndex = ids.indexOf(parser.value(QStringLiteral("style")));
-    if (styleIndex < 0) {
-        std::fprintf(stderr, "Personagem desconhecido. Opções: %s\n", qPrintable(ids.join(QStringLiteral(", "))));
-        return 1;
+    App::Asked asked;
+    if (parser.isSet(QStringLiteral("style"))) {
+        asked.style = parser.value(QStringLiteral("style"));
+        if (!ids.contains(asked.style)) {
+            std::fprintf(stderr, "Personagem desconhecido. Opções: %s\n", qPrintable(ids.join(QStringLiteral(", "))));
+            return 1;
+        }
     }
-    const double size = std::clamp(parser.value(QStringLiteral("size")).toDouble(), 36.0, 150.0) / 100;
-    const QString arrow = parser.value(QStringLiteral("pointer"));
-    if (!QStringList{QStringLiteral("dot"), QStringLiteral("none"), QStringLiteral("arrow")}.contains(arrow)) {
-        std::fprintf(stderr, "Use --pointer dot, none ou arrow.\n");
-        return 1;
+    if (parser.isSet(QStringLiteral("size")))
+        asked.size = std::clamp(parser.value(QStringLiteral("size")).toDouble(), 36.0, 150.0);
+    if (parser.isSet(QStringLiteral("pointer"))) {
+        asked.pointer = parser.value(QStringLiteral("pointer"));
+        if (!QStringList{QStringLiteral("dot"), QStringLiteral("none"), QStringLiteral("arrow")}.contains(asked.pointer)) {
+            std::fprintf(stderr, "Use --pointer dot, none ou arrow.\n");
+            return 1;
+        }
     }
     const int seconds = parser.value(QStringLiteral("seconds")).toInt();
 
+    if (!QDBusConnection::sessionBus().registerService(QStringLiteral("local.catcursor"))) {
+        std::fprintf(stderr, "O Cat Cursor já está rodando: o ícone fica perto do relógio.\n");
+        return 1;
+    }
+
     const int stopFd = signalfd(-1, &stop, SFD_CLOEXEC);
     QSocketNotifier stopped(stopFd, QSocketNotifier::Read);
-    QObject::connect(&stopped, &QSocketNotifier::activated, &app, &QGuiApplication::quit);
+    QObject::connect(&stopped, &QSocketNotifier::activated, &app, &QCoreApplication::quit);
 
     int status = 0;
-    int frames = 0;
-    int clicks = 0;
-    double notches = 0;
-    QHash<QScreen *, Overlay *> overlays;
     {
-        Cat pet(cat::builtinStyles()[styleIndex], size);
-        const auto cover = [&](QScreen *screen) {
-            auto *overlay = new Overlay(screen);
-            QObject::connect(&pet, &Cat::changed, overlay, &Overlay::showCat);
-            // Queued, so the next frame is not built from inside the painting of this one.
-            QObject::connect(overlay, &QOpenGLWindow::frameSwapped, &pet, [&] { ++frames; pet.frameShown(); }, Qt::QueuedConnection);
-            overlays.insert(screen, overlay);
-        };
-        for (QScreen *screen : app.screens())
-            cover(screen);
-        QObject::connect(&app, &QGuiApplication::screenAdded, &pet, cover);
-        QObject::connect(&app, &QGuiApplication::screenRemoved, &pet, [&](QScreen *screen) { delete overlays.take(screen); });
-
-        CursorFeed feed;
-        QObject::connect(&feed, &CursorFeed::moved, &pet, [&](QPointF at) { pet.pointerMoved(at); });
-
-        MouseEars ears;
-        PointerSwap swap;
-        QObject::connect(&ears, &MouseEars::pressed, &pet, [&](MouseEars::Button button) { ++clicks; pet.pressed(button); });
-        QObject::connect(&ears, &MouseEars::held, &pet, &Cat::held);
-        QObject::connect(&ears, &MouseEars::scrolled, &pet, [&](double by) { notches += std::abs(by); pet.scrolled(by); });
-
+        App pet(asked);
         QString error;
-        if (!feed.start(&error)) {
+        if (!pet.start(&error)) {
             std::fprintf(stderr, "%s\n", qPrintable(error));
             status = 1;
         } else {
-            if (arrow == QLatin1String("arrow"))
-                pointer::restore();
-            else
-                swap.start(arrow);
-            ears.start();
-            if (ears.names().isEmpty())
-                std::printf("Sem acesso ao mouse: o gato não vai reagir a cliques nem à rolagem.\n");
-            else
-                std::printf("Ouvindo cliques de: %s\n", qPrintable(ears.names().join(QStringLiteral(", "))));
             if (seconds > 0) {
-                QTimer::singleShot(seconds * 1000, &app, &QGuiApplication::quit);
-                std::printf("Ligado. Fecha sozinho em %d s (Ctrl+C antes).\n", seconds);
+                QTimer::singleShot(seconds * 1000, &app, &QCoreApplication::quit);
+                std::printf("Fecha sozinho em %d s (Ctrl+C antes).\n", seconds);
             } else {
-                std::printf("Ligado. Ctrl+C para fechar.\n");
+                std::printf("Rodando. Feche pelo ícone perto do relógio, ou com Ctrl+C.\n");
             }
             std::fflush(stdout);
             status = app.exec();
         }
-    }   // the KWin script is unloaded here
-
-    qDeleteAll(overlays);
+    }   // the arrow and the KWin scripts are put back here
     close(stopFd);
-    std::printf("Quadros desenhados: %d. Cliques ouvidos: %d. Rolagem: %.0f passos.\n", frames, clicks, notches);
     return status;
 }

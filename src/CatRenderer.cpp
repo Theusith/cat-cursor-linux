@@ -34,7 +34,7 @@ bool CatRenderer::init(QString *error)
     return true;
 }
 
-void CatRenderer::draw(const cat::RigFrame &frame, QSize target, QPointF origin, float scale)
+void CatRenderer::draw(const cat::RigFrame &frame, QSize target, QPointF origin, float scale, float opacity)
 {
     cat::Uniforms u = frame.u;
     const int n = std::min<int>(cat::kMaxPrims, frame.prims.size());
@@ -55,6 +55,7 @@ void CatRenderer::draw(const cat::RigFrame &frame, QSize target, QPointF origin,
     m_program.bind();
     m_program.setUniformValue("origin", QVector2D(origin));
     m_program.setUniformValue("scale", scale);
+    m_program.setUniformValue("opacity", opacity);
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, m_buffers[0]);
     glBindBufferBase(GL_UNIFORM_BUFFER, 1, m_buffers[1]);
     m_vao.bind();

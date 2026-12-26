@@ -36,25 +36,67 @@ QImage still(CatRenderer &renderer, QOpenGLFramebufferObject &target, const cat:
     return target.toImage();
 }
 
+// What is needed to draw without a window. The renderer goes first, while the context is current.
+struct Offscreen {
+    QOpenGLContext context;
+    QOffscreenSurface surface;
+    CatRenderer renderer;
+
+    bool init(QString *error)
+    {
+        if (!context.create()) {
+            *error = QStringLiteral("Não foi possível criar o contexto OpenGL.");
+            return false;
+        }
+        surface.setFormat(context.format());    // must match, or the context cannot use it
+        surface.create();
+        if (!context.makeCurrent(&surface)) {
+            *error = QStringLiteral("O contexto OpenGL não aceitou a superfície fora da tela.");
+            return false;
+        }
+        return renderer.init(error);
+    }
+};
+
 } // namespace
+
+QList<QImage> headPictures(int px)
+{
+    QList<QImage> heads;
+    QString error;
+    Offscreen offscreen;
+    if (!offscreen.init(&error))
+        return heads;
+    QOpenGLFramebufferObject target(px, px);
+    for (const cat::Style &style : cat::builtinStyles()) {
+        // The square around the head, in canvas units, as Still.Head in windows/Still.cs.
+        const float side = style.animal == cat::Animal::bunny ? 106 : 78, scale = px / side;
+        cat::Animator a;
+        a.play(cat::Act::sit);
+        a.seek(0);
+        cat::Pose pose = a.pose;
+        pose.headPitch = 0.3f;
+        pose.headRoll = 0.1f;
+        pose.eyeOpen = 1;
+        pose.earBack = 0;
+        const cat::RigFrame frame = cat::buildRig(pose, style, -1.75f + a.spin(), a.eyes(), -1, 0, 0);
+        target.bind();
+        QOpenGLFunctions *gl = offscreen.context.functions();
+        gl->glClearColor(0, 0, 0, 0);
+        gl->glClear(GL_COLOR_BUFFER_BIT);
+        offscreen.renderer.draw(frame, target.size(), {-(120 - side / 2) * scale, -92 * scale}, scale);     // 92: from the canvas bottom
+        heads << target.toImage();
+    }
+    target.release();
+    return heads;
+}
 
 bool writeSheet(const QString &file, QString *error)
 {
-    QOpenGLContext context;
-    if (!context.create()) {
-        *error = QStringLiteral("Não foi possível criar o contexto OpenGL.");
+    Offscreen offscreen;
+    if (!offscreen.init(error))
         return false;
-    }
-    QOffscreenSurface surface;
-    surface.setFormat(context.format());    // must match, or the context cannot use it
-    surface.create();
-    if (!context.makeCurrent(&surface)) {
-        *error = QStringLiteral("O contexto OpenGL não aceitou a superfície fora da tela.");
-        return false;
-    }
-    CatRenderer renderer;
-    if (!renderer.init(error))
-        return false;
+    CatRenderer &renderer = offscreen.renderer;
     QOpenGLFramebufferObject target(kCell);
 
     using cat::Act;

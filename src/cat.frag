@@ -9,6 +9,7 @@ layout(std140) uniform Bones { Prim pr[100]; };
 
 uniform vec2 origin;    // bottom left corner of the cat's canvas, in target pixels from the bottom left
 uniform float scale;    // pixels per canvas unit
+uniform float opacity;  // below 1 while the cat fades away; the output is premultiplied
 
 out vec4 color;
 
@@ -187,6 +188,6 @@ void main()
 {
     vec2 at = gl_FragCoord.xy;
     vec4 c = shade(at); vec3 e = fwidth(c.rgb);
-    if (max(e.x, max(e.y, e.z)) < .06) { color = c; return; }
-    color = (shade(at + vec2(-.125, -.375)) + shade(at + vec2(.375, -.125)) + shade(at + vec2(-.375, .125)) + shade(at + vec2(.125, .375))) * .25;
+    if (max(e.x, max(e.y, e.z)) < .06) { color = c * opacity; return; }
+    color = (shade(at + vec2(-.125, -.375)) + shade(at + vec2(.375, -.125)) + shade(at + vec2(-.375, .125)) + shade(at + vec2(.125, .375))) * (.25 * opacity);
 }

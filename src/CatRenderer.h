@@ -19,7 +19,7 @@ public:
 
     // `origin` is the bottom left corner of the cat's canvas, in pixels from the bottom left of the
     // target; `scale` is pixels per canvas unit. The target should be cleared first.
-    void draw(const cat::RigFrame &frame, QSize target, QPointF origin, float scale);
+    void draw(const cat::RigFrame &frame, QSize target, QPointF origin, float scale, float opacity = 1);
 
 private:
     QOpenGLShaderProgram m_program;

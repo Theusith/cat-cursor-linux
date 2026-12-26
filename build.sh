@@ -3,7 +3,7 @@
 # (Bazzite, Silverblue). Make it once, with the same Fedora version as the computer:
 #
 #   distrobox create --name catcursor-dev --image registry.fedoraproject.org/fedora-toolbox:45
-#   distrobox enter catcursor-dev -- sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel layer-shell-qt-devel
+#   distrobox enter catcursor-dev -- sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel qt6-qtmultimedia-devel layer-shell-qt-devel
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 if [[ ! -f /run/.containerenv ]]; then

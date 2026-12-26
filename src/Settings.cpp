@@ -1,0 +1,73 @@
+#include "Settings.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QSettings>
+#include <QStandardPaths>
+
+#include <algorithm>
+
+namespace {
+
+QSettings store()
+{
+    return QSettings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("catcursor"), QStringLiteral("settings"));
+}
+
+QString autostartFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart/catcursor.desktop");
+}
+
+// The path as the Exec line of a .desktop file wants it.
+QString execLine()
+{
+    QString path = QCoreApplication::applicationFilePath();
+    path.replace(u'\\', QStringLiteral("\\\\\\\\"));
+    for (const QChar c : {QChar(u'"'), QChar(u'`'), QChar(u'$')})
+        path.replace(c, QStringLiteral("\\\\") + c);
+    path.replace(u'%', QStringLiteral("%%"));
+    return QStringLiteral("Exec=\"") + path + u'"';
+}
+
+} // namespace
+
+Settings Settings::load()
+{
+    const QSettings file = store();
+    Settings s;
+    s.style = file.value(QStringLiteral("style"), s.style).toString();
+    s.pointer = file.value(QStringLiteral("pointer"), s.pointer).toString();
+    s.size = std::clamp(file.value(QStringLiteral("size"), s.size).toDouble(), 36.0, 150.0);
+    s.enabled = file.value(QStringLiteral("enabled"), s.enabled).toBool();
+    s.sounds = file.value(QStringLiteral("sounds"), s.sounds).toBool();
+    return s;
+}
+
+void Settings::save() const
+{
+    QSettings file = store();
+    file.setValue(QStringLiteral("style"), style);
+    file.setValue(QStringLiteral("pointer"), pointer);
+    file.setValue(QStringLiteral("size"), size);
+    file.setValue(QStringLiteral("enabled"), enabled);
+    file.setValue(QStringLiteral("sounds"), sounds);
+}
+
+bool startsAtLogin()
+{
+    QFile file(autostartFile());
+    return file.open(QIODevice::ReadOnly) && QString::fromUtf8(file.readAll()).split(u'\n').contains(execLine());
+}
+
+bool setStartsAtLogin(bool on)
+{
+    if (!on)
+        return !QFile::exists(autostartFile()) || QFile::remove(autostartFile());
+    QDir().mkpath(QFileInfo(autostartFile()).path());
+    QFile file(autostartFile());
+    const QByteArray text = "[Desktop Entry]\nType=Application\nName=Cat Cursor\n"
+                            "Comment=Um gato que segue o ponteiro\n" + execLine().toUtf8() + "\n";
+    return file.open(QIODevice::WriteOnly) && file.write(text) == text.size();
+}

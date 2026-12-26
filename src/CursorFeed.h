@@ -1,28 +1,32 @@
 #pragma once
 
+#include "KWinScript.h"
+
 #include <QObject>
 #include <QPointF>
 #include <QString>
 
-// Where the pointer is. A small script (cursor.js) is loaded into KWin and reports back over D-Bus.
+#include <memory>
+
+// Where the pointer is, and whether the window in use fills the screen. A small script (cursor.js)
+// is loaded into KWin and reports back over D-Bus.
 class CursorFeed : public QObject
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "local.catcursor")
 
 public:
-    ~CursorFeed() override;
-
-    // False, with the reason in `error`, if the app already runs or KWin refuses the script.
+    // False, with the reason in `error`, if KWin refuses the script.
     bool start(QString *error);
 
 public Q_SLOTS:
-    Q_SCRIPTABLE void Position(const QString &text);     // "x y sentMs", called by cursor.js
+    Q_SCRIPTABLE void Position(const QString &text);    // "x y sentMs", called by cursor.js
+    Q_SCRIPTABLE void Fullscreen(bool on);              // only when it changes
 
 Q_SIGNALS:
-    void moved(QPointF position, qint64 sentMs);
+    void moved(QPointF position);
+    void fullscreen(bool on);
 
 private:
-    QString m_script;       // the copy of cursor.js that KWin reads
-    bool m_loaded = false;
+    std::unique_ptr<KWinScript> m_script;
 };

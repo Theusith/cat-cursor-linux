@@ -16,7 +16,8 @@ bool writeTheme(const QString &folder, const QString &inherits, const QString &k
 // Puts the user's theme back, if ours is still the one in use.
 void restore();
 
-// Body of the helper process: swaps the theme, waits for the standard input to close, restores.
+// Body of the helper process: swaps the theme, follows the lines "1" (swapped) and "0" (the user's
+// own) on the standard input, and restores when that closes.
 int guard(const QString &kind);
 
 } // namespace pointer
@@ -28,7 +29,9 @@ class PointerSwap
 public:
     ~PointerSwap();
     void start(const QString &kind);
+    void set(bool swapped);     // false while a full-screen program is in front
 
 private:
     std::unique_ptr<QProcess> m_guard;
+    bool m_swapped = true;
 };

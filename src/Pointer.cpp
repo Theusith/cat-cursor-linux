@@ -1,5 +1,7 @@
 #include "Pointer.h"
 
+#include "Child.h"
+
 #include <QCoreApplication>
 #include <QDataStream>
 #include <QDir>
@@ -34,14 +36,7 @@ QString stateFile()
 bool run(const QString &program, const QStringList &arguments, QString *output = nullptr)
 {
     QProcess process;
-    // The tools must not inherit the signals this program blocks or ignores.
-    process.setChildProcessModifier([] {
-        sigset_t none;
-        sigemptyset(&none);
-        sigprocmask(SIG_SETMASK, &none, nullptr);
-        for (int s : {SIGINT, SIGTERM, SIGHUP})
-            std::signal(s, SIG_DFL);
-    });
+    cleanSignals(process);
     // So that a user theme installed in ~/.local/share/icons is found when putting it back.
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     if (!environment.contains(QStringLiteral("XCURSOR_PATH")))
@@ -121,6 +116,41 @@ bool writeCursor(const QString &path, bool dot)
 
 } // namespace
 
+namespace {
+
+// Remembers the user's theme, writes ours and switches to it.
+bool switchTheme(const QString &kind)
+{
+    QString theirs = themeInUse();
+    if (theirs.startsWith(kOurs)) {
+        pointer::restore();             // left over from a session that ended badly
+        theirs = themeInUse();
+    }
+    // Still ours: it could not be put back, and what is remembered must not be overwritten.
+    if (theirs.isEmpty() || theirs.startsWith(kOurs)) {
+        std::fprintf(stderr, "Não consegui trocar a seta; ela continua como estava.\n");
+        return false;
+    }
+    QString chosen;
+    run(QStringLiteral("kreadconfig6"), cursorKey(userSettings()), &chosen);
+
+    const QString name = kOurs + kind;
+    QDir().mkpath(QFileInfo(stateFile()).path());
+    {
+        QSettings state(stateFile(), QSettings::IniFormat);
+        state.setValue(QStringLiteral("theme"), theirs);
+        state.setValue(QStringLiteral("chosen"), !chosen.isEmpty());
+    }                                   // written to disk before anything changes
+    if (!pointer::writeTheme(themeFolder(name), theirs, kind) || !run(QStringLiteral("plasma-apply-cursortheme"), {name})) {
+        std::fprintf(stderr, "Não consegui trocar a seta; ela continua como estava.\n");
+        pointer::restore();
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
 namespace pointer {
 
 bool writeTheme(const QString &folder, const QString &inherits, const QString &kind)
@@ -179,39 +209,30 @@ int guard(const QString &kind)
         std::signal(s, SIG_IGN);
     setsid();
 
-    QString theirs = themeInUse();
-    if (theirs.startsWith(kOurs)) {
-        restore();              // left over from a session that ended badly
-        theirs = themeInUse();
-    }
-    // Still ours: it could not be put back, and what is remembered must not be overwritten.
-    if (theirs.isEmpty() || theirs.startsWith(kOurs)) {
-        std::fprintf(stderr, "Não consegui trocar a seta; ela continua como estava.\n");
+    if (!switchTheme(kind))
         return 1;
+    bool swapped = true;
+    char bytes[64];
+    for (;;) {
+        const ssize_t got = read(STDIN_FILENO, bytes, sizeof bytes);
+        if (got < 0 && errno == EINTR)
+            continue;
+        if (got <= 0)
+            break;
+        // Only the newest command counts.
+        bool wanted = swapped;
+        for (ssize_t i = 0; i < got; ++i)
+            if (bytes[i] == '0' || bytes[i] == '1')
+                wanted = bytes[i] == '1';
+        if (wanted == swapped)
+            continue;
+        if (wanted)
+            swapped = switchTheme(kind);
+        else {
+            restore();
+            swapped = false;
+        }
     }
-    QString chosen;
-    run(QStringLiteral("kreadconfig6"), cursorKey(userSettings()), &chosen);
-
-    const QString name = kOurs + kind;
-    QDir().mkpath(QFileInfo(stateFile()).path());
-    {
-        QSettings state(stateFile(), QSettings::IniFormat);
-        state.setValue(QStringLiteral("theme"), theirs);
-        state.setValue(QStringLiteral("chosen"), !chosen.isEmpty());
-    }                           // written to disk before anything changes
-    if (!writeTheme(themeFolder(name), theirs, kind)
-        || !run(QStringLiteral("plasma-apply-cursortheme"), {name})) {
-        std::fprintf(stderr, "Não consegui trocar a seta; ela continua como estava.\n");
-        restore();
-        return 1;
-    }
-
-    char byte;
-    ssize_t got;
-    do
-        got = read(STDIN_FILENO, &byte, 1);
-    while (got > 0 || (got < 0 && errno == EINTR));
-
     restore();
     return 0;
 }
@@ -223,6 +244,14 @@ void PointerSwap::start(const QString &kind)
     m_guard = std::make_unique<QProcess>();
     m_guard->setProcessChannelMode(QProcess::ForwardedChannels);
     m_guard->start(QCoreApplication::applicationFilePath(), {QStringLiteral("--pointer-guard"), kind});
+}
+
+void PointerSwap::set(bool swapped)
+{
+    if (!m_guard || swapped == m_swapped)
+        return;
+    m_swapped = swapped;
+    m_guard->write(swapped ? "1\n" : "0\n");
 }
 
 PointerSwap::~PointerSwap()
