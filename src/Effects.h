@@ -4,6 +4,7 @@
 
 #include <QImage>
 #include <QPointF>
+#include <QString>
 
 // The hand-drawn extras around the character: speech bubble, Zzz, hearts, stars, tap marks, and the
 // toy it plays with. Port of windows/Effects.cs.
@@ -20,6 +21,9 @@ struct Moment {
 };
 
 bool active(const Moment &moment);
+
+// The word in the speech bubble: the built-in ones in Portuguese, others as typed.
+QString says(const std::string &word);
 
 // A see-through picture of `size` pixels with the extras on it. The bottom left corner of the cat's
 // canvas is `origin` pixels right of and above the bottom left corner of the picture, and `scale` is

@@ -19,6 +19,9 @@ public:
 
     void setStyle(const cat::Style &style);
     void setAway(bool away);                // a full-screen program: fade out and keep still
+    void setSize(double size);              // points per rig unit
+    void setOpacity(float opacity);
+    void setNaps(bool on);                  // whether it sleeps when left alone
     void setToy(cat::Plaything toy);        // what it plays with when left alone
     void setHideWhileTyping(bool on);
     void setUserActive(bool active);        // mouse or keyboard used in the last moment, or not
@@ -56,4 +59,5 @@ private:
     bool m_typing = false;      // hidden until the mouse moves again
     bool m_gone = false;        // faded out completely: nothing to do until it may come back
     float m_fade = 1;
+    float m_opacity = 1;
 };

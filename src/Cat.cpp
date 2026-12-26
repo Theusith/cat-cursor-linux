@@ -15,6 +15,27 @@ Cat::Cat(const cat::Style &style, double size) : m_style(style)
     connect(&m_typingCheck, &QTimer::timeout, this, &Cat::checkTyping);
 }
 
+void Cat::setSize(double size)
+{
+    if (size == m_follower.size)
+        return;
+    m_follower.size = size;
+    hurry();
+}
+
+void Cat::setOpacity(float opacity)
+{
+    if (opacity == m_opacity)
+        return;
+    m_opacity = opacity;
+    hurry();
+}
+
+void Cat::setNaps(bool on)
+{
+    m_follower.allowSleep = on;
+}
+
 void Cat::setToy(cat::Plaything toy)
 {
     m_follower.toy = toy;
@@ -172,7 +193,7 @@ void Cat::tick()
                         cat::kCanvasW * z, cat::kCanvasH * z);
     const float spinner = a.act == cat::Act::loading ? cat::frac(a.time * 1.1f) : -1;
     Q_EMIT changed({cat::buildRig(a.pose, m_style, a.heading + a.spin(), a.eyes(), spinner, a.time),
-                    {a.act, a.t, a.heading, a.loudness, a.toy, a.toyTime, a.toyShow}, m_style, canvas, m_fade});
+                    {a.act, a.t, a.heading, a.loudness, a.toy, a.toyTime, a.toyShow}, m_style, canvas, m_fade * m_opacity});
     if (m_gone)
         return;
 

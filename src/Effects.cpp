@@ -11,6 +11,18 @@
 
 namespace effects {
 
+QString says(const std::string &word)
+{
+    static const QHash<QString, QString> known = {
+        {QStringLiteral("MEOW!"), QStringLiteral("MIAU!")},   {QStringLiteral("YIP!"), QStringLiteral("YIP!")},
+        {QStringLiteral("SQUEAK!"), QStringLiteral("QUIC!")}, {QStringLiteral("ROAR!"), QStringLiteral("GRRR!")},
+        {QStringLiteral("WOOF!"), QStringLiteral("AU AU!")},  {QStringLiteral("HEY!"), QStringLiteral("EI!")},
+        {QStringLiteral("RIBBIT!"), QStringLiteral("CROAC!")},
+    };
+    const QString w = QString::fromStdString(word);
+    return known.value(w, w);
+}
+
 namespace {
 
 const QColor kWhite(0xFA, 0xFA, 0xF7);
@@ -132,19 +144,6 @@ void star(QPainter &g, float x, float y, float r, const QColor &c, const QColor 
     }
     p.closeSubpath();
     shape(g, p, c, halo);
-}
-
-// The word in the bubble. The built-in words are shown in Portuguese; others are left as typed.
-QString says(const std::string &word)
-{
-    static const QHash<QString, QString> known = {
-        {QStringLiteral("MEOW!"), QStringLiteral("MIAU!")},   {QStringLiteral("YIP!"), QStringLiteral("YIP!")},
-        {QStringLiteral("SQUEAK!"), QStringLiteral("QUIC!")}, {QStringLiteral("ROAR!"), QStringLiteral("GRRR!")},
-        {QStringLiteral("WOOF!"), QStringLiteral("AU AU!")},  {QStringLiteral("HEY!"), QStringLiteral("EI!")},
-        {QStringLiteral("RIBBIT!"), QStringLiteral("CROAC!")},
-    };
-    const QString w = QString::fromStdString(word);
-    return known.value(w, w);
 }
 
 // In canvas units, y up.

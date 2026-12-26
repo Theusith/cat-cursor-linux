@@ -41,6 +41,9 @@ Settings Settings::load()
     s.pointer = file.value(QStringLiteral("pointer"), s.pointer).toString();
     s.toy = file.value(QStringLiteral("toy"), s.toy).toString();
     s.size = std::clamp(file.value(QStringLiteral("size"), s.size).toDouble(), 36.0, 150.0);
+    s.opacity = std::clamp(file.value(QStringLiteral("opacity"), s.opacity).toDouble(), 0.3, 1.0);
+    s.soundVolume = std::clamp(file.value(QStringLiteral("soundVolume"), s.soundVolume).toDouble(), 0.05, 1.0);
+    s.naps = file.value(QStringLiteral("naps"), s.naps).toBool();
     s.enabled = file.value(QStringLiteral("enabled"), s.enabled).toBool();
     s.sounds = file.value(QStringLiteral("sounds"), s.sounds).toBool();
     s.hideTyping = file.value(QStringLiteral("hideTyping"), s.hideTyping).toBool();
@@ -53,6 +56,9 @@ void Settings::save() const
     file.setValue(QStringLiteral("style"), style);
     file.setValue(QStringLiteral("pointer"), pointer);
     file.setValue(QStringLiteral("size"), size);
+    file.setValue(QStringLiteral("opacity"), opacity);
+    file.setValue(QStringLiteral("soundVolume"), soundVolume);
+    file.setValue(QStringLiteral("naps"), naps);
     file.setValue(QStringLiteral("enabled"), enabled);
     file.setValue(QStringLiteral("sounds"), sounds);
     file.setValue(QStringLiteral("toy"), toy);

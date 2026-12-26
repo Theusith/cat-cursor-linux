@@ -1,6 +1,7 @@
 #include "Session.h"
 
 #include "Overlay.h"
+#include "core/Toys.h"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -31,7 +32,10 @@ Session::Session(const cat::Style &style, double size, const QString &pointer) :
     // to window does not make KDE change themes back and forth.
     m_settle.setSingleShot(true);
     m_settle.setInterval(1000);
-    connect(&m_settle, &QTimer::timeout, this, [this] { m_swap.set(!m_full); });
+    connect(&m_settle, &QTimer::timeout, this, [this] {
+        if (m_swap)
+            m_swap->set(!m_full);
+    });
     connect(&m_feed, &CursorFeed::fullscreen, this, [this](bool on) {
         m_full = on;
         m_cat.setAway(on);
@@ -47,10 +51,32 @@ Session::~Session()
     qDeleteAll(m_overlays);     // first, so that the cat is gone at once
 }
 
-void Session::setHideWhileTyping(bool on)
+void Session::configure(const Settings &settings)
 {
+    m_cat.setSize(settings.size / 100);
+    m_cat.setOpacity(float(settings.opacity));
+    m_cat.setNaps(settings.naps);
+    m_cat.setToy(cat::readToy(settings.toy.toStdString()));
     // Without the mouse's clicks a click would look like typing, so then the cat stays.
-    m_cat.setHideWhileTyping(on && m_hasActivity && !m_ears.names().isEmpty());
+    m_cat.setHideWhileTyping(settings.hideTyping && m_hasActivity && !m_ears.names().isEmpty());
+    if (settings.pointer != m_pointer) {
+        m_pointer = settings.pointer;
+        if (m_started)
+            swapArrow();
+    }
+}
+
+void Session::swapArrow()
+{
+    m_swap.reset();                 // puts the user's theme back first
+    if (m_pointer == QLatin1String("arrow")) {
+        pointer::restore();         // in case a swap was left over
+        return;
+    }
+    m_swap = std::make_unique<PointerSwap>();
+    m_swap->start(m_pointer);
+    if (m_full)
+        m_swap->set(false);
 }
 
 void Session::throwYarn()
@@ -78,10 +104,8 @@ bool Session::start(QString *error)
 
     if (!m_feed.start(error))
         return false;
-    if (m_pointer == QLatin1String("arrow"))
-        pointer::restore();         // in case a swap was left over
-    else
-        m_swap.start(m_pointer);
+    swapArrow();
+    m_started = true;
     m_hasActivity = m_activity.start(150);
     if (!m_hasActivity)
         std::printf("O compositor não avisa quando o teclado está parado: o gato não vai sumir enquanto você digita.\n");

@@ -7,6 +7,7 @@
 #include "CursorFeed.h"
 #include "MouseEars.h"
 #include "Pointer.h"
+#include "Settings.h"
 #include "Volume.h"
 #include "Yarn.h"
 
@@ -28,8 +29,7 @@ public:
 
     bool start(QString *error);
     void setStyle(const cat::Style &style) { m_cat.setStyle(style); }
-    void setToy(cat::Plaything toy) { m_cat.setToy(toy); }
-    void setHideWhileTyping(bool on);
+    void configure(const Settings &settings);      // everything but the character
     void throwYarn();
     void putYarnAway();
     bool hasYarn() const { return m_yarn != nullptr; }
@@ -40,6 +40,7 @@ Q_SIGNALS:
 
 private:
     void cover(QScreen *screen);
+    void swapArrow();
 
     QString m_pointer;
     QHash<QScreen *, Overlay *> m_overlays;
@@ -52,7 +53,8 @@ private:
     std::unique_ptr<Yarn> m_yarn;
     QPointF m_pointer_at;
     QList<QRect> m_areas;
-    PointerSwap m_swap;
+    std::unique_ptr<PointerSwap> m_swap;
+    bool m_started = false;
     QTimer m_settle;        // the arrow changes only once a full-screen program settles
     bool m_full = false;
 };

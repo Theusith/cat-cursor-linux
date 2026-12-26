@@ -1,6 +1,5 @@
 #include "App.h"
 
-#include "Sheet.h"
 #include "core/Toys.h"
 
 #include <QCoreApplication>
@@ -8,31 +7,30 @@
 
 #include <cstdio>
 
-App::App(const Asked &asked) : m_asked(asked), m_settings(Settings::load()), m_tray(headPictures(64))
+App::App(const Model::Asked &asked)
+    : m_model(asked), m_tray([this](const cat::Style &style) { return m_still.head(style, 64); })
 {
+    QString error;
+    if (!m_still.init(&error))
+        std::fprintf(stderr, "Sem desenho fora da tela: %s\n", qPrintable(error));
+
+    m_later.setSingleShot(true);
+    m_later.setInterval(150);
+    connect(&m_later, &QTimer::timeout, this, &App::refresh);
+
+    connect(&m_model, &Model::settingsChanged, this, &App::apply);
+    connect(&m_model, &Model::styleChanged, this, [this] {
+        if (m_session)
+            m_session->setStyle(m_model.style());
+        m_later.start();
+    });
+
     connect(&m_tray, &Tray::toggled, this, &App::Toggle);
+    connect(&m_tray, &Tray::customizeChosen, this, &App::ShowSettings);
     connect(&m_tray, &Tray::quitChosen, qApp, &QCoreApplication::quit);
-    connect(&m_tray, &Tray::styleChosen, this, [this](const QString &id) {
-        m_asked.style.clear();
-        m_settings.style = id;
-        m_settings.save();
-        if (m_session)
-            m_session->setStyle(style());
-        refresh();
-    });
-    connect(&m_tray, &Tray::soundsChosen, this, [this](bool on) {
-        m_settings.sounds = on;
-        m_settings.save();
-        if (on)
-            m_sounds.play(cat::Act::meow, style().animal);
-        refresh();
-    });
+    connect(&m_tray, &Tray::styleChosen, &m_model, &Model::select);
     connect(&m_tray, &Tray::toyChosen, this, [this](const QString &name) {
-        m_settings.toy = name;
-        m_settings.save();
-        if (m_session)
-            m_session->setToy(cat::readToy(name.toStdString()));
-        refresh();
+        m_model.change([&](Settings &s) { s.toy = name; });
     });
     connect(&m_tray, &Tray::yarnChosen, this, [this] {
         if (!m_session)
@@ -42,12 +40,13 @@ App::App(const Asked &asked) : m_asked(asked), m_settings(Settings::load()), m_t
         else
             m_session->throwYarn();
     });
+    connect(&m_tray, &Tray::soundsChosen, this, [this](bool on) {
+        m_model.change([on](Settings &s) { s.sounds = on; });
+        if (on)
+            play(cat::Act::meow);
+    });
     connect(&m_tray, &Tray::hideTypingChosen, this, [this](bool on) {
-        m_settings.hideTyping = on;
-        m_settings.save();
-        if (m_session)
-            m_session->setHideWhileTyping(on);
-        refresh();
+        m_model.change([on](Settings &s) { s.hideTyping = on; });
     });
     connect(&m_tray, &Tray::loginChosen, this, [this](bool on) {
         if (!setStartsAtLogin(on))
@@ -61,7 +60,8 @@ bool App::start(QString *error)
     if (!QDBusConnection::sessionBus().registerObject(QStringLiteral("/App"), this, QDBusConnection::ExportScriptableSlots)
         || !m_shortcut.load(QStringLiteral(":/keys.js"), QStringLiteral("catcursor-keys")))
         std::fprintf(stderr, "O atalho Ctrl+Alt+Shift+C não pôde ser registrado.\n");
-    if (m_settings.enabled && !turnOn(error))
+    m_sounds.setVolume(float(m_model.settings().soundVolume));
+    if (m_model.settings().enabled && !turnOn(error))
         return false;
     refresh();
     return true;
@@ -69,58 +69,65 @@ bool App::start(QString *error)
 
 void App::Toggle()
 {
-    if (m_session) {
+    const bool on = !m_session;
+    m_model.change([on](Settings &s) { s.enabled = on; });
+}
+
+void App::ShowSettings()
+{
+    if (!m_studio) {
+        m_studio = std::make_unique<Studio>(m_model, m_still);
+        connect(m_studio.get(), &Studio::played, this, &App::play);
+    }
+    // Under Wayland a program may not bring its own window forward, but a window that has just
+    // appeared gets the focus. So one that is behind others is put up again.
+    if (m_studio->isVisible() && !m_studio->isActiveWindow())
+        m_studio->hide();
+    m_studio->showNormal();
+    m_studio->raise();
+    m_studio->activateWindow();
+}
+
+void App::apply()
+{
+    const Settings settings = m_model.settings();
+    m_sounds.setVolume(float(settings.soundVolume));
+    if (!settings.enabled) {
         m_session.reset();
-        m_settings.enabled = false;
-    } else {
+    } else if (!m_session) {
         QString error;
         if (!turnOn(&error)) {
             m_tray.say(error);
             std::fprintf(stderr, "%s\n", qPrintable(error));
-            refresh();
+            m_model.change([](Settings &s) { s.enabled = false; });     // comes back here, off
             return;
         }
-        m_settings.enabled = true;
     }
-    m_settings.save();
-    refresh();
+    if (m_session)
+        m_session->configure(settings);
+    m_later.start();
 }
 
 bool App::turnOn(QString *error)
 {
-    const Settings settings = now();
-    auto session = std::make_unique<Session>(style(), settings.size / 100, settings.pointer);
-    connect(session.get(), &Session::acted, this, [this](cat::Act act) {
-        if (m_settings.sounds)
-            m_sounds.play(act, style().animal);
-    });
+    const Settings settings = m_model.settings();
+    auto session = std::make_unique<Session>(m_model.style(), settings.size / 100, settings.pointer);
+    connect(session.get(), &Session::acted, this, &App::play);
     connect(session.get(), &Session::yarnChanged, this, &App::refresh);
-    session->setToy(cat::readToy(settings.toy.toStdString()));
     if (!session->start(error))
         return false;
-    session->setHideWhileTyping(settings.hideTyping);
+    session->configure(settings);
     m_session = std::move(session);
     return true;
 }
 
-Settings App::now() const
+void App::refresh()
 {
-    Settings s = m_settings;
-    if (!m_asked.style.isEmpty())
-        s.style = m_asked.style;
-    if (!m_asked.pointer.isEmpty())
-        s.pointer = m_asked.pointer;
-    if (m_asked.size > 0)
-        s.size = m_asked.size;
-    s.enabled = m_session != nullptr;
-    return s;
+    m_tray.show(m_model.settings(), m_model.all(), m_session != nullptr, m_session && m_session->hasYarn());
 }
 
-const cat::Style &App::style() const
+void App::play(cat::Act act)
 {
-    const std::string id = now().style.toStdString();
-    for (const cat::Style &style : cat::builtinStyles())
-        if (style.id == id)
-            return style;
-    return cat::builtinStyles().front();
+    if (m_model.settings().sounds)
+        m_sounds.play(act, m_model.style().animal);
 }

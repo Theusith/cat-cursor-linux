@@ -18,6 +18,7 @@ class Sounds : public QObject
 public:
     explicit Sounds(QObject *parent = nullptr);
     void play(cat::Act act, cat::Animal animal);    // nothing for the quiet moves
+    void setVolume(float volume);                   // 0 to 1
 
 private:
     QHash<QString, QList<QSoundEffect *>> m_players;

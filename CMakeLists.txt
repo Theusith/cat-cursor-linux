@@ -40,6 +40,7 @@ qt_add_executable(catcursor
     src/Effects.cpp src/Effects.h src/Scene.h
     src/ToyArt.cpp src/ToyArt.h
     src/KWinScript.cpp src/KWinScript.h
+    src/Model.cpp src/Model.h
     src/MouseEars.cpp src/MouseEars.h
     src/Overlay.cpp src/Overlay.h
     src/Pointer.cpp src/Pointer.h
@@ -47,9 +48,12 @@ qt_add_executable(catcursor
     src/Settings.cpp src/Settings.h
     src/Sheet.cpp src/Sheet.h
     src/Sounds.cpp src/Sounds.h
+    src/Still.cpp src/Still.h
     src/Tray.cpp src/Tray.h
     src/Volume.cpp src/Volume.h src/Child.h
     src/Yarn.cpp src/Yarn.h
+    src/ui/Studio.cpp src/ui/Studio.h
+    src/ui/Widgets.cpp src/ui/Widgets.h
 )
 target_include_directories(catcursor PRIVATE ${CMAKE_CURRENT_BINARY_DIR})     # the generated protocol
 qt_add_resources(catcursor assets PREFIX "/" BASE src FILES src/cursor.js src/keys.js src/cat.vert src/cat.frag)

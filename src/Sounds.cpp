@@ -5,7 +5,7 @@
 
 namespace {
 
-constexpr float kVolume = 0.5f;     // the original's starting volume
+constexpr float kVolume = 0.5f;     // the original's starting volume, until the settings say otherwise
 
 QString voice(cat::Animal animal)
 {
@@ -53,6 +53,13 @@ Sounds::Sounds(QObject *parent) : QObject(parent)
             m_players[name] << player;
         }
     }
+}
+
+void Sounds::setVolume(float volume)
+{
+    for (const QList<QSoundEffect *> &players : std::as_const(m_players))
+        for (QSoundEffect *player : players)
+            player->setVolume(volume);
 }
 
 void Sounds::play(cat::Act act, cat::Animal animal)
