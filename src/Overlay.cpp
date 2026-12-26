@@ -8,6 +8,7 @@
 #include <QOpenGLVersionFunctionsFactory>
 #include <QScreen>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -48,22 +49,20 @@ void Overlay::initializeGL()
     }
 }
 
-void Overlay::showCat(const cat::RigFrame &frame, const QRectF &canvas, float opacity)
+void Overlay::showCat(const Scene &scene)
 {
-    if (opacity <= 0) {
+    if (scene.opacity <= 0) {
         // Nothing then stands between a game and the screen.
         if (isVisible())
             hide();
-        m_canvas = {};
+        m_scene.canvas = {};
         return;
     }
     if (!isVisible())
         show();
-    m_opacity = opacity;
     const QRectF here = screen()->geometry();
-    const bool was = here.intersects(m_canvas), is = here.intersects(canvas);
-    m_frame = frame;
-    m_canvas = canvas;
+    const bool was = here.intersects(m_scene.canvas), is = here.intersects(scene.canvas);
+    m_scene = scene;
     if (was || is)
         update();       // at most once per screen refresh, with the newest frame
 }
@@ -79,13 +78,21 @@ void Overlay::paintGL()
     gl->glClearColor(0, 0, 0, 0);
     gl->glClear(GL_COLOR_BUFFER_BIT);
     const QRectF here = screen()->geometry();
-    if (!here.intersects(m_canvas))
+    if (!here.intersects(m_scene.canvas))
         return;
 
     const qreal dpr = devicePixelRatio();
     const QSize target = size() * dpr;
-    const QRectF local = m_canvas.translated(-here.topLeft());
+    const QRectF local = m_scene.canvas.translated(-here.topLeft());
     // OpenGL counts from the bottom.
     const QPointF origin(local.left() * dpr, target.height() - local.bottom() * dpr);
-    m_renderer->draw(m_frame, target, origin, float(local.width() * dpr / cat::kCanvasW), m_opacity);
+    const float scale = float(local.width() * dpr / cat::kCanvasW);
+    m_renderer->draw(m_scene.frame, target, origin, scale, m_scene.opacity);
+    if (!effects::active(m_scene.moment))
+        return;
+    // The extras go on a picture of their own, pixel for pixel over the canvas.
+    const QPoint corner(int(std::floor(origin.x())), int(std::floor(origin.y())));
+    const QSize area(int(std::ceil(cat::kCanvasW * scale)) + 1, int(std::ceil(cat::kCanvasH * scale)) + 1);
+    m_renderer->over(effects::picture(m_scene.moment, m_scene.frame, m_scene.style, area, origin - corner, scale, m_scene.opacity),
+                     target, corner);
 }

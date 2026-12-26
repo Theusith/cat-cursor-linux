@@ -1,12 +1,11 @@
 #pragma once
 
+#include "Scene.h"
 #include "core/Follower.h"
-#include "core/Rig.h"
 
 #include <QElapsedTimer>
 #include <QObject>
 #include <QPointF>
-#include <QRectF>
 #include <QTimer>
 
 // The cat on the screen: moves it along with time and the pointer, and says what to draw.
@@ -20,6 +19,9 @@ public:
 
     void setStyle(const cat::Style &style);
     void setAway(bool away);                // a full-screen program: fade out and keep still
+    void setToy(cat::Plaything toy);        // what it plays with when left alone
+    void setHideWhileTyping(bool on);
+    void setUserActive(bool active);        // mouse or keyboard used in the last moment, or not
 
     void pointerMoved(QPointF global);      // logical pixels across all screens, y down
     void frameShown();                      // the screen took the last frame: ready for the next
@@ -29,12 +31,13 @@ public:
     void volume(float level);               // the system volume has just changed
 
 Q_SIGNALS:
-    void changed(const cat::RigFrame &frame, const QRectF &canvas, float opacity);
+    void changed(const Scene &scene);
     void acted(cat::Act act);               // a move with a sound began
 
 private:
     void tick();
     void hurry();
+    void checkTyping();
     qreal secondsSinceTick() const { return m_clock.nsecsElapsed() / 1e9; }
 
     cat::Follower m_follower;
@@ -42,10 +45,15 @@ private:
     cat::MouseSample m_input;       // buttons and wheel since the last frame
     QPointF m_pointer;
     QElapsedTimer m_clock;
+    QElapsedTimer m_moved;      // since the pointer last changed at all
     QTimer m_timer;
+    QTimer m_typingCheck;
     bool m_known = false;
     bool m_quiet = false;       // little is happening: fewer frames
     bool m_away = false;
+    bool m_active = false;      // somebody is at the mouse or the keyboard
+    bool m_hideTyping = false;
+    bool m_typing = false;      // hidden until the mouse moves again
     bool m_gone = false;        // faded out completely: nothing to do until it may come back
     float m_fade = 1;
 };

@@ -6,8 +6,9 @@
 struct Settings {
     QString style = QStringLiteral("midnight");
     QString pointer = QStringLiteral("dot");        // dot, none or arrow
+    QString toy = QStringLiteral("yarn");           // none, any, yarn, mouse, feather or fish
     double size = 72;
-    bool enabled = true, sounds = true;
+    bool enabled = true, sounds = true, hideTyping = true;
 
     static Settings load();
     void save() const;

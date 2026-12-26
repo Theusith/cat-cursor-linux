@@ -9,6 +9,10 @@ CatRenderer::~CatRenderer()
 {
     if (m_buffers[0])
         glDeleteBuffers(2, m_buffers);
+    if (m_texture)
+        glDeleteTextures(1, &m_texture);
+    if (m_blitter.isCreated())
+        m_blitter.destroy();
 }
 
 bool CatRenderer::init(QString *error)
@@ -21,6 +25,17 @@ bool CatRenderer::init(QString *error)
         return false;
     }
     m_vao.create();
+    if (!m_blitter.create()) {
+        *error = QStringLiteral("QOpenGLTextureBlitter não pôde ser criado.");
+        return false;
+    }
+    glGenTextures(1, &m_texture);
+    glBindTexture(GL_TEXTURE_2D, m_texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
 
     const GLuint id = m_program.programId();
     glUniformBlockBinding(id, glGetUniformBlockIndex(id, "Frame"), 0);
@@ -63,4 +78,21 @@ void CatRenderer::draw(const cat::RigFrame &frame, QSize target, QPointF origin,
     m_vao.release();
     m_program.release();
     glDisable(GL_SCISSOR_TEST);
+}
+
+void CatRenderer::over(const QImage &picture, QSize target, QPoint corner)
+{
+    glBindTexture(GL_TEXTURE_2D, m_texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, picture.width(), picture.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, picture.constBits());
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    glViewport(0, 0, target.width(), target.height());
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    const QRectF where(corner.x(), target.height() - corner.y() - picture.height(), picture.width(), picture.height());
+    m_blitter.bind();
+    m_blitter.blit(m_texture, QOpenGLTextureBlitter::targetTransform(where, QRect(QPoint(), target)),
+                   QOpenGLTextureBlitter::OriginTopLeft);
+    m_blitter.release();
+    glDisable(GL_BLEND);
 }

@@ -40,7 +40,9 @@ def script(path):
 
     run(2, circle)
     run(2, slide(60))
-    run(46)                                             # sit, stretch, fall asleep
+    run(30)                                             # sit, stretch, play
+    run(0.5, typed=1)                                   # a key: play stops
+    run(95)                                             # play again, rest, play, fall asleep
     run(2, slide(40))                                   # wake
     run(0.3, left=1, leftClicks=1)
     run(2)

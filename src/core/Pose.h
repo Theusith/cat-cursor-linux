@@ -1,5 +1,4 @@
 // What the cat is doing, turned into joint positions. Port of windows/Pose.cs.
-// Toys (Act::play) are not ported yet.
 #pragma once
 
 #include "Maths.h"
@@ -10,6 +9,7 @@ namespace cat {
 
 enum class Act { idle, walk, run, sit, loading, sleep, wake, leftPaw, rightPaw, bothPaws, drag, fall, purr, stretch, meow, roll, play };
 enum class EyeMode { open = 0, happy = 1, closed = 2, dizzy = 3 };
+enum class Plaything { none, any, yarn, mouse, feather, fish };
 
 // Length of one play; empty = lasts as long as the situation does.
 std::optional<float> duration(Act a);
@@ -36,6 +36,8 @@ public:
     float gait = 1.3f;                  // cycles per second, set by the follower
     bool held = false;                  // button still down: keep the paw on the ground
     float rollAngle = 0, rollSpeed = 5, loudness = 0.7f;
+    Plaything toys = Plaything::yarn, toy = Plaything::yarn;    // what it may play with, and the toy in use
+    float toyTime = 0, toyShow = 0;     // it pops in, and shrinks away when play stops
 
     bool finished() const;
     void play(Act a, bool restart = false);

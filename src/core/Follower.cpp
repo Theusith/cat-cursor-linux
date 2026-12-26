@@ -16,8 +16,15 @@ void Follower::step(double dt, const MouseSample &m)
     else idle += dt;
     if (idle < wasIdle)
         m_nextStretch = random(12, 17);
-    if (idle == 0 || m.typed) calm = 0;
-    else calm += dt;
+    if (idle == 0 || m.typed) {
+        if (calm > 0) {
+            m_playFrom = random(11, 14);
+            m_playFor = random(14, 20);
+        }
+        calm = 0;
+    } else {
+        calm += dt;
+    }
     shrink += ((m.small ? 0.62 : 1) - shrink) * (1 - std::exp(-12 * dt));
     const double k = size * shrink;
     const Act act = anim.act;
@@ -131,7 +138,17 @@ void Follower::step(double dt, const MouseSample &m)
     }
     else if (m.busy) anim.play(Act::loading);
     else if (act == Act::sleep && idle < 0.1) anim.play(Act::wake);
-    else if (idle > 40 && allowSleep) anim.play(Act::sleep);
+    else if (idle > (toy == Plaything::none ? 40 : 80) && allowSleep) anim.play(Act::sleep);
+    else if (toy != Plaything::none && calm > m_playFrom) {
+        anim.toys = toy;
+        if (calm < m_playFrom + m_playFor) {
+            anim.play(Act::play);
+        } else {
+            m_playFrom = calm + random(8, 14);
+            m_playFor = random(14, 20);
+            anim.play(Act::sit);
+        }
+    }
     else if (idle > 6) {
         if (idle > m_nextStretch) {
             m_nextStretch = idle + random(14, 24);

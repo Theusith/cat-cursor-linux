@@ -23,9 +23,11 @@ struct Style {
     float outlineWidth = 1;
     std::string inner = "161616";
     bool nose = false;
+    std::string accent = "E5B437";     // hearts and stars
     Accessory accessory = Accessory::none;
     std::string accessoryColor = "D8392F";
     float chub = 1, head = 1, ears = 1, tail = 1, fluff = 1;
+    std::string word = "MEOW!";         // in the speech bubble; saved in English, as in the original
 };
 
 const std::vector<Style> &builtinStyles();

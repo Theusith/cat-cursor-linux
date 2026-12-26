@@ -1,9 +1,10 @@
 // Runs the ported cat over a scripted mouse and writes down every number it produces.
 // tests/reference/Program.cs does the same with the original C#; keep the two in step.
-//   trace mouse.txt out.bin
+//   trace mouse.txt out.bin toy
 
 #include "core/Follower.h"
 #include "core/Rig.h"
+#include "core/Toys.h"
 
 #include <cstdio>
 #include <fstream>
@@ -11,8 +12,8 @@
 
 int main(int argc, char **argv)
 {
-    if (argc != 3) {
-        std::fprintf(stderr, "usage: trace mouse.txt out.bin\n");
+    if (argc != 4) {
+        std::fprintf(stderr, "usage: trace mouse.txt out.bin toy\n");
         return 2;
     }
     cat::steadyRandom = true;
@@ -20,6 +21,7 @@ int main(int argc, char **argv)
     std::ofstream out(argv[2], std::ios::binary);
     cat::Follower follower;
     follower.size = 0.72;
+    follower.toy = cat::readToy(argv[3]);
     follower.jump({300, -300});
     const auto &styles = cat::builtinStyles();
 
@@ -49,6 +51,8 @@ int main(int argc, char **argv)
         row.push_back(double(f.prims.size()));
         floats(f.prims.data(), f.prims.size() * sizeof(cat::Prim) / sizeof(float));
         floats(&f.head, 2); floats(&f.earTop, 2); floats(&f.paw, 2);
+        const cat::Spot spot = cat::toyAt(a.toy, a.toyTime);
+        row.insert(row.end(), {double(a.toyShow), double(a.toyTime), spot.p.x, spot.p.y, spot.p.z, spot.turn, double(spot.back)});
 
         const double n = double(row.size());
         out.write(reinterpret_cast<const char *>(&n), sizeof n);

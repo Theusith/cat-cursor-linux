@@ -1,5 +1,7 @@
 #include "Pose.h"
 
+#include "Toys.h"
+
 namespace cat {
 
 std::optional<float> duration(Act a)
@@ -100,11 +102,15 @@ void Animator::play(Act a, bool restart)
     t = 0;
     if (a == Act::roll)
         rollAngle = 0;
+    if (a == Act::play)
+        toy = pickToy(toys);
 }
 
 void Animator::seek(float x)
 {
     t = x;
+    toyTime = x;
+    toyShow = act == Act::play ? 1 : 0;
     time = x;
     phase = x * gait;
     rollAngle = x * rollSpeed;
@@ -120,6 +126,9 @@ void Animator::step(float dt)
     else t += dt;
     if (const auto d = duration(act); d && t > *d)
         t = *d;
+    if (act == Act::play)
+        toyTime = t;
+    toyShow += ((act == Act::play ? 1 : 0) - toyShow) * (1 - float(std::exp(double(-(act == Act::play ? 9 : 16) * dt))));
     phase = frac(phase + gait * dt);
     if (act == Act::roll)
         rollAngle += rollSpeed * dt;
@@ -161,6 +170,7 @@ EyeMode Animator::eyes() const
     case Act::sleep: return t > 0.8f ? EyeMode::closed : EyeMode::open;
     case Act::purr: case Act::meow: return EyeMode::happy;
     case Act::fall: return EyeMode::dizzy;
+    case Act::play: return toyHappy(toy, t) ? EyeMode::happy : EyeMode::open;
     case Act::wake: return t < 0.55f ? EyeMode::closed : EyeMode::open;
     case Act::stretch: return t > 0.35f && t < 0.95f ? EyeMode::closed : EyeMode::open;
     default: return EyeMode::open;
@@ -184,7 +194,7 @@ Pose Animator::target() const
     case Act::walk: walk(p); break;
     case Act::run: run(p); break;
     case Act::sit: sit(p); break;
-    case Act::play: break;
+    case Act::play: toyPose(toy, p, t); break;
     case Act::loading:
         sit(p);
         p.headRoll = sin(time * 2.6f) * 0.2f; p.head.y = -sin(time * 2.6f) * 2.5f;

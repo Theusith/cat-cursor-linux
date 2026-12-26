@@ -1,4 +1,4 @@
-// Loaded into KWin by the app: reports where the pointer is.
+// Loaded into KWin by the app: reports where the pointer is, and a few things only KWin knows.
 // On Wayland only the compositor knows this.
 const SERVICE = "local.catcursor";
 const MIN_GAP = 5;      // ms between messages: up to 200 a second, enough for fast screens
@@ -47,3 +47,24 @@ workspace.windowList().forEach(watch);
 workspace.windowAdded.connect(watch);
 workspace.windowActivated.connect(report);
 report();
+
+// The parts of the screens without panels: what the ball of yarn bounces inside.
+let areas = "";
+
+function reportAreas() {
+    const now = workspace.screens.map((screen) => {
+        const a = workspace.clientArea(KWin.MaximizeArea, screen, workspace.currentDesktop);
+        return [a.x, a.y, a.width, a.height].map(Math.round).join(" ");
+    }).join(";");
+    if (now !== areas) {
+        areas = now;
+        callDBus(SERVICE, "/Cursor", SERVICE, "WorkAreas", areas);
+    }
+}
+
+workspace.screensChanged.connect(reportAreas);
+workspace.virtualScreenGeometryChanged.connect(reportAreas);
+workspace.windowAdded.connect(reportAreas);      // a panel is a window too
+workspace.windowRemoved.connect(reportAreas);
+workspace.windowActivated.connect(reportAreas);
+reportAreas();

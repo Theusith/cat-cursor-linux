@@ -8,7 +8,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Stubs.cs;Maths.cs" />
+    <Compile Include="Program.cs;Stubs.cs;Maths.cs;Toys.cs" />
     <Compile Include="$(OriginalDir)/Pose.cs;$(OriginalDir)/Rig.cs;$(OriginalDir)/Style.cs;$(OriginalDir)/Follower.cs" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 #include "Sheet.h"
 
 #include "CatRenderer.h"
+#include "Effects.h"
 
 #include <QImage>
 #include <QOffscreenSurface>
@@ -18,9 +19,11 @@ constexpr int kColumns = 6;
 const QSize kCell(int(cat::kCanvasW * kScale), int(cat::kCanvasH * kScale));
 
 // One still picture, like Still.Image in windows/Still.cs.
-QImage still(CatRenderer &renderer, QOpenGLFramebufferObject &target, const cat::Style &style, cat::Act act, float t)
+QImage still(CatRenderer &renderer, QOpenGLFramebufferObject &target, const cat::Style &style, cat::Act act, float t,
+             cat::Plaything toy = cat::Plaything::yarn)
 {
     cat::Animator a;
+    a.toys = toy;
     if (act == cat::Act::walk) a.gait = 1.6f;
     else if (act == cat::Act::run) a.gait = 2.6f;
     a.play(act);
@@ -33,7 +36,11 @@ QImage still(CatRenderer &renderer, QOpenGLFramebufferObject &target, const cat:
     gl->glClearColor(0, 0, 0, 0);
     gl->glClear(GL_COLOR_BUFFER_BIT);
     renderer.draw(frame, target.size(), {0, 0}, kScale);
-    return target.toImage();
+    QImage picture = target.toImage();
+    const effects::Moment moment{act, a.t, -2.3f, a.loudness, a.toy, a.toyTime, a.toyShow};
+    if (effects::active(moment))
+        QPainter(&picture).drawImage(0, 0, effects::picture(moment, frame, style, picture.size(), {0, 0}, kScale));
+    return picture;
 }
 
 // What is needed to draw without a window. The renderer goes first, while the context is current.
@@ -106,7 +113,11 @@ bool writeSheet(const QString &file, QString *error)
         {Act::purr, 0.5f}, {Act::stretch, 0.6f}, {Act::meow, 0.4f}, {Act::roll, 1.12f},     // the face is up here
     };
     const auto &styles = cat::builtinStyles();
-    const int cells = int(styles.size() + std::size(moves)), rows = (cells + kColumns - 1) / kColumns;
+    const std::pair<cat::Plaything, const char *> toys[] = {
+        {cat::Plaything::yarn, "yarn"}, {cat::Plaything::mouse, "mouse"}, {cat::Plaything::feather, "feather"}, {cat::Plaything::fish, "fish"},
+    };
+    const int before = int(styles.size() + std::size(moves)), padding = (kColumns - before % kColumns) % kColumns;
+    const int cells = before + padding + int(std::size(toys)) * kColumns, rows = cells / kColumns;
     QImage sheet(kCell.width() * kColumns, kCell.height() * rows, QImage::Format_ARGB32_Premultiplied);
     sheet.fill(QColor(QStringLiteral("#8FA3B8")));      // shows both white edges and black fur
     QPainter painter(&sheet);
@@ -123,6 +134,12 @@ bool writeSheet(const QString &file, QString *error)
     const char *names[] = {"idle", "walk", "run", "sit", "loading", "sleep", "wake", "leftPaw", "rightPaw", "bothPaws", "drag", "fall", "purr", "stretch", "meow", "roll"};
     for (const auto &[act, t] : moves)
         put(still(renderer, target, styles.front(), act, t), QString::fromLatin1(names[int(act)]));
+    cell += padding;
+    for (const auto &[toy, name] : toys)
+        for (int i = 0; i < kColumns; i++)      // a new character for each toy, as in docs/toys.png
+            put(still(renderer, target, styles[toy == cat::Plaything::yarn ? 1 : toy == cat::Plaything::mouse ? 0 : 4],
+                      Act::play, 0.2f + i * 0.95f, toy),
+                QString::fromLatin1(name));
     painter.end();
     target.release();
 

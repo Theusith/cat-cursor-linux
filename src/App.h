@@ -33,7 +33,7 @@ private:
     bool turnOn(QString *error);
     Settings now() const;           // the settings as they are in effect
     const cat::Style &style() const;
-    void refresh() { m_tray.show(now()); }
+    void refresh() { m_tray.show(now(), m_session && m_session->hasYarn()); }
 
     Asked m_asked;
     Settings m_settings;

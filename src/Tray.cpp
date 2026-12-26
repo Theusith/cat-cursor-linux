@@ -25,9 +25,28 @@ Tray::Tray(const QList<QImage> &heads)
         ++i;
     }
 
+    QMenu *toys = m_menu.addMenu(QStringLiteral("Brinquedo de quando você sai"));
+    auto *toyGroup = new QActionGroup(this);
+    const std::pair<const char *, const char *> names[] = {
+        {"yarn", "Novelo de lã"}, {"mouse", "Ratinho de corda"}, {"feather", "Pena"},
+        {"fish", "Peixe de pelúcia"}, {"any", "Surpresa"}, {"none", "Nenhum"},
+    };
+    for (const auto &[key, label] : names) {
+        const QString name = QString::fromLatin1(key);
+        QAction *action = toys->addAction(QString::fromUtf8(label), this, [this, name] { Q_EMIT toyChosen(name); });
+        action->setCheckable(true);
+        toyGroup->addAction(action);
+        m_toys.insert(name, action);
+    }
+    m_yarn = m_menu.addAction(QString(), this, &Tray::yarnChosen);
+    m_menu.addSeparator();
+
     m_sounds = m_menu.addAction(QStringLiteral("Efeitos sonoros"));
     m_sounds->setCheckable(true);
     connect(m_sounds, &QAction::triggered, this, &Tray::soundsChosen);
+    m_hideTyping = m_menu.addAction(QStringLiteral("Esconder enquanto você digita"));
+    m_hideTyping->setCheckable(true);
+    connect(m_hideTyping, &QAction::triggered, this, &Tray::hideTypingChosen);
     m_login = m_menu.addAction(QStringLiteral("Iniciar com o sistema"));
     m_login->setCheckable(true);
     connect(m_login, &QAction::triggered, this, &Tray::loginChosen);
@@ -42,8 +61,13 @@ Tray::Tray(const QList<QImage> &heads)
     });
 }
 
-void Tray::show(const Settings &settings)
+void Tray::show(const Settings &settings, bool yarn)
 {
+    m_yarn->setText(yarn ? QStringLiteral("Guardar o novelo") : QStringLiteral("Jogar um novelo"));
+    m_yarn->setEnabled(settings.enabled);
+    m_hideTyping->setChecked(settings.hideTyping);
+    if (QAction *toy = m_toys.value(settings.toy, m_toys.value(QStringLiteral("yarn"))))
+        toy->setChecked(true);
     m_power->setText(settings.enabled ? QStringLiteral("Desligar o gato") : QStringLiteral("Ligar o gato"));
     m_sounds->setChecked(settings.sounds);
     m_login->setChecked(startsAtLogin());

@@ -9,6 +9,41 @@ Cat::Cat(const cat::Style &style, double size) : m_style(style)
     m_timer.setSingleShot(true);
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &Cat::tick);
+    // Input is noticed before the pointer's new position arrives: give it time to say it was the mouse.
+    m_typingCheck.setSingleShot(true);
+    m_typingCheck.setInterval(100);
+    connect(&m_typingCheck, &QTimer::timeout, this, &Cat::checkTyping);
+}
+
+void Cat::setToy(cat::Plaything toy)
+{
+    m_follower.toy = toy;
+}
+
+void Cat::setHideWhileTyping(bool on)
+{
+    m_hideTyping = on;
+    if (!on) {
+        m_typingCheck.stop();
+        m_typing = false;
+    }
+}
+
+void Cat::setUserActive(bool active)
+{
+    m_active = active;
+    if (active && m_hideTyping && m_known && !m_away)
+        m_typingCheck.start();
+}
+
+// Something was used and the mouse did nothing: it was typed. No key is ever read.
+void Cat::checkTyping()
+{
+    // The follower calls a slow mouse still (under half a point a frame), so ask the pointer too.
+    if (m_follower.idle > 0.35 && m_moved.elapsed() > 450) {
+        m_typing = true;
+        tick();
+    }
 }
 
 void Cat::setStyle(const cat::Style &style)
@@ -41,16 +76,23 @@ void Cat::setAway(bool away)
 void Cat::volume(float level)
 {
     m_input.volume = level;
+    m_typingCheck.stop();       // a volume key: the cat has something to say about that
+    m_typing = false;
     hurry();
 }
 
 void Cat::pointerMoved(QPointF global)
 {
+    if (global != m_pointer) {
+        m_moved.restart();
+        m_typing = false;       // back at the mouse
+    }
     m_pointer = global;
     if (!m_known) {
         m_known = true;
         m_follower.jump({global.x() + 60, -global.y() + 30});
         m_clock.start();
+        m_moved.start();
         tick();
     } else if (!m_gone && m_quiet && secondsSinceTick() > 0.004) {
         tick();         // wake up at once
@@ -102,19 +144,26 @@ void Cat::tick()
     m_clock.restart();
 
     cat::MouseSample sample = m_input;
+    sample.typed = m_active;                        // no playing while somebody is here
     sample.p = {m_pointer.x(), -m_pointer.y()};     // the cat counts upwards
     m_input.leftClicks = m_input.rightClicks = m_input.otherClicks = 0;
     m_input.scroll = 0;
     m_input.volume.reset();
     const cat::P2 was = m_follower.pos;
     m_follower.step(dt, sample);
-    if (m_follower.cue && !m_away)
+    if (m_follower.cue && !m_away && !m_typing)
         Q_EMIT acted(*m_follower.cue);
-    m_fade += ((m_away ? 0 : 1) - m_fade) * float(1 - std::exp(-10 * dt));       // as windows/Overlay.cs
-    if (m_away && m_fade < 0.01f) {
-        m_gone = true;
+    // A click or the wheel, or long gone from the keyboard and playing: show up again.
+    if (m_typing && (m_follower.idle < 0.05 || (m_follower.calm > 30 && m_follower.anim.act == cat::Act::play)))
+        m_typing = false;
+    const bool hidden = m_away || m_typing;
+    m_fade += ((hidden ? 0 : 1) - m_fade) * float(1 - std::exp(-10 * dt));       // as windows/Overlay.cs
+    if (hidden && m_fade < 0.01f) {
         m_fade = 0;
-        m_timer.stop();
+        if (m_away) {           // nothing to do until the program is closed or left
+            m_gone = true;
+            m_timer.stop();
+        }
     }
 
     const cat::Animator &a = m_follower.anim;
@@ -122,13 +171,15 @@ void Cat::tick()
     const QRectF canvas(m_follower.pos.x - cat::kOriginX * z, -m_follower.pos.y - (cat::kCanvasH - cat::kOriginY) * z,
                         cat::kCanvasW * z, cat::kCanvasH * z);
     const float spinner = a.act == cat::Act::loading ? cat::frac(a.time * 1.1f) : -1;
-    Q_EMIT changed(cat::buildRig(a.pose, m_style, a.heading + a.spin(), a.eyes(), spinner, a.time), canvas, m_fade);
+    Q_EMIT changed({cat::buildRig(a.pose, m_style, a.heading + a.spin(), a.eyes(), spinner, a.time),
+                    {a.act, a.t, a.heading, a.loudness, a.toy, a.toyTime, a.toyShow}, m_style, canvas, m_fade});
     if (m_gone)
         return;
 
     // Napping costs next to nothing: drop the frame rate when little is happening.
-    const bool fading = m_away || m_fade < 0.99f;
-    m_quiet = !fading && m_follower.idle > 1.5 && cat::hypot(m_follower.pos.x - was.x, m_follower.pos.y - was.y) < 0.05;
+    const bool fading = hidden ? m_fade > 0 : m_fade < 0.99f;
+    m_quiet = !fading && m_follower.idle > 1.5 && a.act != cat::Act::play
+        && cat::hypot(m_follower.pos.x - was.x, m_follower.pos.y - was.y) < 0.05;
     const bool asleep = a.act == cat::Act::sleep && m_follower.idle > 45;
     // While busy the screen sets the pace; the timer only covers frames the compositor never takes.
     m_timer.start(asleep ? 55 : m_quiet ? 26 : 50);

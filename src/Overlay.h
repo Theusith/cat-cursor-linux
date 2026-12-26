@@ -1,9 +1,9 @@
 #pragma once
 
 #include "CatRenderer.h"
+#include "Scene.h"
 
 #include <QOpenGLWindow>
-#include <QRectF>
 
 #include <memory>
 
@@ -18,9 +18,8 @@ public:
     explicit Overlay(QScreen *screen);
     ~Overlay() override;
 
-    // `canvas` is where the cat's canvas goes, in logical pixels across all screens. With no
-    // opacity left the window is taken off the screen altogether.
-    void showCat(const cat::RigFrame &frame, const QRectF &canvas, float opacity);
+    // With no opacity left the window is taken off the screen altogether.
+    void showCat(const Scene &scene);
 
 protected:
     void initializeGL() override;
@@ -28,7 +27,5 @@ protected:
 
 private:
     std::unique_ptr<CatRenderer> m_renderer;
-    cat::RigFrame m_frame;
-    QRectF m_canvas;
-    float m_opacity = 1;
+    Scene m_scene;
 };

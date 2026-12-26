@@ -1,6 +1,7 @@
 #include "App.h"
 
 #include "Sheet.h"
+#include "core/Toys.h"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -24,6 +25,28 @@ App::App(const Asked &asked) : m_asked(asked), m_settings(Settings::load()), m_t
         m_settings.save();
         if (on)
             m_sounds.play(cat::Act::meow, style().animal);
+        refresh();
+    });
+    connect(&m_tray, &Tray::toyChosen, this, [this](const QString &name) {
+        m_settings.toy = name;
+        m_settings.save();
+        if (m_session)
+            m_session->setToy(cat::readToy(name.toStdString()));
+        refresh();
+    });
+    connect(&m_tray, &Tray::yarnChosen, this, [this] {
+        if (!m_session)
+            return;
+        if (m_session->hasYarn())
+            m_session->putYarnAway();
+        else
+            m_session->throwYarn();
+    });
+    connect(&m_tray, &Tray::hideTypingChosen, this, [this](bool on) {
+        m_settings.hideTyping = on;
+        m_settings.save();
+        if (m_session)
+            m_session->setHideWhileTyping(on);
         refresh();
     });
     connect(&m_tray, &Tray::loginChosen, this, [this](bool on) {
@@ -71,8 +94,11 @@ bool App::turnOn(QString *error)
         if (m_settings.sounds)
             m_sounds.play(act, style().animal);
     });
+    connect(session.get(), &Session::yarnChanged, this, &App::refresh);
+    session->setToy(cat::readToy(settings.toy.toStdString()));
     if (!session->start(error))
         return false;
+    session->setHideWhileTyping(settings.hideTyping);
     m_session = std::move(session);
     return true;
 }

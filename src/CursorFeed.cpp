@@ -24,3 +24,14 @@ void CursorFeed::Fullscreen(bool on)
 {
     Q_EMIT fullscreen(on);
 }
+
+void CursorFeed::WorkAreas(const QString &text)
+{
+    QList<QRect> areas;
+    for (const QString &one : text.split(u';', Qt::SkipEmptyParts)) {
+        const QStringList f = one.split(u' ');
+        if (f.size() == 4)
+            areas << QRect(f[0].toInt(), f[1].toInt(), f[2].toInt(), f[3].toInt());
+    }
+    Q_EMIT workAreas(areas);
+}
